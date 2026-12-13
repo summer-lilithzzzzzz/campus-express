@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>运营后台 · 校园快递代取</title>
+    <meta name="robots" content="noindex,nofollow">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2312693f'/%3E%3Cpath d='M12 5l6 3.2v7.6L12 19l-6-3.2V8.2L12 5z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<div id="app-nav"></div>
+
+<main>
+    <div id="denied"></div>
+
+    <div id="adminBody" style="display:none">
+
+        <div class="container page-head">
+            <nav class="crumb" aria-label="面包屑">
+                <a href="index.html">首页</a>
+                <span class="crumb__sep">/</span>
+                <a href="member.html">我的中心</a>
+                <span class="crumb__sep">/</span>
+                <span class="crumb__current">运营后台</span>
+            </nav>
+
+            <h1 class="page-head__title">运营后台</h1>
+            <p class="page-head__desc">
+                服务上架、下架和订单查看都在这里。
+            </p>
+        </div>
+
+        <section class="section--tight">
+            <div class="container">
+
+                <!-- 概览 -->
+                <div class="grid grid--4" id="kpiGrid" style="margin-bottom:22px"></div>
+
+                <!-- 服务管理 -->
+                <div class="card card--pad" style="margin-bottom:22px">
+                    <div class="row row--between" style="align-items:flex-start;flex-wrap:wrap;gap:12px">
+                        <div>
+                            <h3 class="card__title">服务管理</h3>
+                            <p class="text-sm text-muted" style="margin-top:4px">
+                                下架后前台不再展示，也下不了单；重新上架即可恢复。
+                            </p>
+                        </div>
+                        <div class="row" style="gap:8px" id="svcFilter">
+                            <button class="btn btn--ghost btn--sm is-on" data-filter="all">全部</button>
+                            <button class="btn btn--ghost btn--sm" data-filter="on">在售</button>
+                            <button class="btn btn--ghost btn--sm" data-filter="off">已下架</button>
+                        </div>
+                    </div>
+
+                    <div id="localNote" class="note note--info" style="display:none;margin-top:16px"></div>
+
+                    <div class="table-wrap" style="margin-top:16px">
+                        <table class="table" id="svcTable"></table>
+                    </div>
+                </div>
+
+                <!-- 订单 -->
+                <div class="card card--pad">
+                    <div class="row row--between">
+                        <h3 class="card__title">最近订单</h3>
+                        <a class="text-sm" href="dashboard.html">看数据看板 →</a>
+                    </div>
+                    <div class="table-wrap" style="margin-top:14px">
+                        <table class="table" id="orderTable"></table>
+                    </div>
+                    <p class="text-sm text-muted" style="margin-top:14px">
+                        订单状态由代取流程推进，后台这里只做查看。
+                    </p>
+                </div>
+
+                <!-- 站点设置 -->
+                <div class="card card--pad" style="margin-top:22px">
+                    <h3 class="card__title">站点设置</h3>
+                    <p class="text-sm text-muted" style="margin-top:4px">
+                        站点名称、对外地址、后台入口开关都在 <code class="mono">assets/js/config.js</code> 里，
+                        改完刷新页面就生效。
+                    </p>
+                    <div id="siteInfo" class="stack" style="gap:10px;margin-top:16px"></div>
+                </div>
+
+            </div>
+        </section>
+    </div>
+</main>
+
+<div id="app-footer"></div>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+    /* ==========================================================================
+       运营后台
+       --------------------------------------------------------------------------
+       页面只做三件事：概览数字、服务上下架、订单查看。
+
+       上下架改的是 App.Catalog 里那份本地状态表（键是商品编码），
+       前台各页面读的是同一份数据，所以改完立刻生效，刷新也还在。
+       接后端时把 App.Catalog.setStatus 内部换成 PUT /api/products/{id}/status 即可，
+       这个页面一行都不用改。
+
+       要加新模块（比如顾客管理、优惠券）：
+         1) 在 main 里加一个 <div class="card">；
+         2) 写一个 renderXxx() 往里面填内容；
+         3) 在最后那个 init() 里调一次。
+       ========================================================================== */
+    (function () {
+        App.Layout.mount('member');
+
+        /* ---------- 门禁 ---------- */
+        var denied = !App.Auth.requireAdmin(function (reason) {
+            var guest = reason === 'guest';
+            document.getElementById('denied').innerHTML =
+                '<div class="container" style="padding:80px 0">' +
+                '<div class="empty">' +
+                '<div class="empty__title">' +
+                (guest ? '请先登录' : '这个页面需要管理账号') + '</div>' +
+                '<div class="empty__desc">运营后台只对管理账号开放。' +
+                '如果你只是想看看网站，回 <a href="index.html">首页</a> 就可以。</div>' +
+                '<a class="btn btn--primary" href="login.html?redirect=admin.html" ' +
+                'style="margin-top:18px">' + (guest ? '去登录' : '换个账号登录') + '</a>' +
+                '</div></div>';
+        });
+        if (denied) return;
+
+        document.getElementById('adminBody').style.display = '';
+
+        var CATS = {};
+        (App.DB.categories || []).forEach(function (c) { CATS[c.id] = c.categoryName; });
+
+        /* ================= 概览 ================= */
+        function renderKpi() {
+            var ov = (App.DB.stats || {}).overview || {};
+            var all = App.Catalog.all();
+            var onSale = all.filter(function (p) { return p.status === 'ON_SALE'; }).length;
+
+            document.getElementById('kpiGrid').innerHTML = [
+                ['在售服务', onSale + ' / ' + all.length, '项'],
+                ['订单总量', ov.totalOrders || 0, '单'],
+                ['待处理', ov.pendingTaskCount || 0, '单'],
+                ['今日订单', ov.todayOrders || 0, '单']
+            ].map(function (k) {
+                return '<div class="kpi">' +
+                    '<div class="kpi__label">' + App.esc(k[0]) + '</div>' +
+                    '<div class="kpi__value">' + k[1] +
+                    '<small>' + App.esc(k[2]) + '</small></div>' +
+                    '</div>';
+            }).join('');
+        }
+
+        /* ================= 服务管理 ================= */
+        var filter = 'all';
+
+        function renderLocalNote() {
+            var n = App.Catalog.changedCount();
+            var box = document.getElementById('localNote');
+
+            if (!n) {
+                box.style.display = 'none';
+                return;
+            }
+            box.style.display = '';
+            box.innerHTML =
+                '<span>本机有 ' + n + ' 项上下架改动（存在浏览器里，换台电脑打开还是导出时的状态）。' +
+                '<button class="btn btn--ghost btn--sm" id="btnReset" style="margin-left:8px">恢复导出时的状态</button>' +
+                '</span>';
+
+            document.getElementById('btnReset').addEventListener('click', function () {
+                App.Catalog.reset();
+                renderKpi();
+                renderServices();
+                renderLocalNote();
+                App.UI.toast('已恢复成数据导出时的状态', 'ok');
+            });
+        }
+
+        function renderServices() {
+            var list = App.Catalog.all().slice();
+
+            if (filter === 'on') {
+                list = list.filter(function (p) { return p.status === 'ON_SALE'; });
+            } else if (filter === 'off') {
+                list = list.filter(function (p) { return p.status !== 'ON_SALE'; });
+            }
+
+            /* 在售的排前面，同状态内按编码，方便对着价目表核对 */
+            list.sort(function (a, b) {
+                if (a.status !== b.status) return a.status === 'ON_SALE' ? -1 : 1;
+                return a.productCode < b.productCode ? -1 : 1;
+            });
+
+            var head = '<thead><tr>' +
+                '<th>服务</th><th>分类</th><th class="num">价格</th>' +
+                '<th>状态</th><th class="num">销量</th><th class="num">操作</th>' +
+                '</tr></thead>';
+
+            if (!list.length) {
+                document.getElementById('svcTable').innerHTML = head +
+                    '<tbody><tr><td colspan="6" class="text-muted">这个筛选下没有服务</td></tr></tbody>';
+                return;
+            }
+
+            var rows = list.map(function (p) {
+                var on = p.status === 'ON_SALE';
+                return '<tr class="' + (on ? '' : 'is-off') + '">' +
+                    '<td>' +
+                    '<b>' + App.esc(p.productName) + '</b>' +
+                    '<div class="text-sm text-muted mono">' + App.esc(p.productCode) + '</div>' +
+                    '</td>' +
+                    '<td class="text-sm">' + App.esc(CATS[p.categoryId] || p.categoryName || '—') + '</td>' +
+                    '<td class="num">¥' + App.money(p.price) + ' / ' + App.esc(p.unit || '件') + '</td>' +
+                    '<td>' + (on
+                        ? '<span class="badge badge--brand">在售</span>'
+                        : '<span class="badge">已下架</span>') + '</td>' +
+                    '<td class="num">' + (p.salesCount || 0) + '</td>' +
+                    '<td class="num">' +
+                    '<button class="btn btn--sm ' + (on ? 'btn--ghost' : 'btn--primary') +
+                    '" data-toggle="' + p.id + '">' + (on ? '下架' : '上架') + '</button>' +
+                    '</td>' +
+                    '</tr>';
+            }).join('');
+
+            document.getElementById('svcTable').innerHTML = head + '<tbody>' + rows + '</tbody>';
+        }
+
+        /* 上下架按钮：事件委托绑一次，表格重绘也不用重新绑 */
+        document.getElementById('svcTable').addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-toggle]');
+            if (!btn) return;
+
+            var id = Number(btn.dataset.toggle);
+            var p = App.Catalog.find(id);
+            if (!p) return;
+
+            var next = p.status === 'ON_SALE' ? 'OFF_SALE' : 'ON_SALE';
+            var res = App.Catalog.setStatus(id, next);
+            if (!res.ok) {
+                App.UI.toast(res.msg, 'err');
+                return;
+            }
+
+            App.UI.toast(p.productName + (next === 'ON_SALE' ? ' 已上架' : ' 已下架'), 'ok');
+            renderKpi();
+            renderServices();
+            renderLocalNote();
+        });
+
+        document.getElementById('svcFilter').addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-filter]');
+            if (!btn) return;
+
+            filter = btn.dataset.filter;
+            Array.prototype.forEach.call(this.children, function (b) {
+                b.classList.toggle('is-on', b === btn);
+            });
+            renderServices();
+        });
+
+        /* ================= 最近订单 ================= */
+        function renderOrders() {
+            var list = (App.DB.orders || []).slice(0, 10);
+
+            var head = '<thead><tr>' +
+                '<th>订单号</th><th>顾客</th><th>取件码</th><th>驿站</th>' +
+                '<th class="num">金额</th><th>状态</th>' +
+                '</tr></thead>';
+
+            if (!list.length) {
+                document.getElementById('orderTable').innerHTML = head +
+                    '<tbody><tr><td colspan="6" class="text-muted">还没有订单</td></tr></tbody>';
+                return;
+            }
+
+            document.getElementById('orderTable').innerHTML = head + '<tbody>' +
+                list.map(function (o) {
+                    return '<tr>' +
+                        '<td><a class="mono" style="font-size:12.5px" href="order-detail.html?no=' +
+                        encodeURIComponent(o.orderNo) + '">' + App.esc(o.orderNo) + '</a></td>' +
+                        '<td class="text-sm">' + App.esc(o.custName || '—') + '</td>' +
+                        '<td class="mono text-sm">' + App.esc(o.pickupCode || '—') + '</td>' +
+                        '<td class="text-sm text-muted">' + App.esc(o.stationName || '—') + '</td>' +
+                        '<td class="num">¥' + App.money(o.totalAmount) + '</td>' +
+                        '<td>' + App.UI.statusBadge(o.status, o.statusText) + '</td>' +
+                        '</tr>';
+                }).join('') + '</tbody>';
+        }
+
+        /* ================= 站点设置 ================= */
+        function renderSite() {
+            var url = App.siteUrl();
+            var shown = url
+                ? url.replace(/^https?:\/\//, '').replace(/\/+$/, '')
+                : '本地文件打开，暂无线上地址';
+            var rows = [
+                ['站点名称', App.CFG.siteName],
+                ['对外地址', shown],
+                ['后台入口', App.CFG.showAdminEntry ? '公开显示' : '仅在管理账号登录后显示'],
+                ['入口文件', App.CFG.adminEntry]
+            ];
+
+            document.getElementById('siteInfo').innerHTML = rows.map(function (r) {
+                return '<div class="summary-row">' +
+                    '<span>' + App.esc(r[0]) + '</span>' +
+                    '<span class="summary-row__val mono" style="font-size:13px">' +
+                    App.esc(r[1] || '—') + '</span>' +
+                    '</div>';
+            }).join('') +
+                '<div class="row" style="gap:8px;margin-top:6px">' +
+                '<button class="btn btn--ghost btn--sm" id="btnCopyUrl">复制当前地址</button>' +
+                '</div>' +
+                '<p class="text-sm text-muted" style="margin-top:10px;line-height:1.8">' +
+                '地址显示的是浏览器里实际的域名：换服务器或绑自己的域名后，这里会自动跟着变，不用改代码。' +
+                '</p>';
+
+            document.getElementById('btnCopyUrl').addEventListener('click', function () {
+                if (!url) {
+                    App.UI.toast('本地文件方式打开，没有可复制的线上地址', 'err');
+                    return;
+                }
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(url).then(function () {
+                        App.UI.toast('地址已复制', 'ok');
+                    }, function () {
+                        App.UI.toast('复制失败，手动选中吧', 'err');
+                    });
+                } else {
+                    App.UI.toast('当前环境不支持一键复制，手动选中即可', 'err');
+                }
+            });
+        }
+
+        /* ================= 初始化 ================= */
+        renderKpi();
+        renderServices();
+        renderLocalNote();
+        renderOrders();
+        renderSite();
+    })();
+</script>
+
+</body>
+</html>

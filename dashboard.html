@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>数据看板 · 校园快递代取</title>
+    <meta name="description" content="校园快递代取平台运营数据看板：订单趋势、状态分布、服务热销榜与顾客排行。">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2312693f'/%3E%3Cpath d='M12 5l6 3.2v7.6L12 19l-6-3.2V8.2L12 5z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<div id="app-nav"></div>
+
+<main>
+    <div class="container page-head">
+        <nav class="crumb" aria-label="面包屑">
+            <a href="index.html">首页</a>
+            <span class="crumb__sep">/</span>
+            <a href="about.html">关于我们</a>
+            <span class="crumb__sep">/</span>
+            <span class="crumb__current">数据看板</span>
+        </nav>
+
+        <h1 class="page-head__title">运营数据看板</h1>
+        <p class="page-head__desc">
+            统计口径统一：<b>已取消的订单不计入营收和销量</b>。
+            图表用的是本地文件，断网也能画出来。
+        </p>
+
+        <div class="subnav" id="subnav"></div>
+    </div>
+
+    <section class="section--tight">
+        <div class="container">
+
+            <!-- 关键指标 -->
+            <div class="grid grid--4" id="kpiGrid" style="margin-bottom:20px"></div>
+
+            <!-- 趋势 -->
+            <div class="card card--pad" style="margin-bottom:20px">
+                <div class="row row--between" style="margin-bottom:6px">
+                    <h3 class="card__title">近 30 天订单与营收趋势</h3>
+                    <span class="text-sm text-muted">左轴订单量 · 右轴营收（元）</span>
+                </div>
+                <div class="chart" id="chartTrend"></div>
+            </div>
+
+            <!-- 两个并排 -->
+            <div class="grid grid--2" style="margin-bottom:20px">
+                <div class="card card--pad">
+                    <h3 class="card__title" style="margin-bottom:6px">订单状态分布</h3>
+                    <div class="chart chart--sm" id="chartStatus"></div>
+                </div>
+                <div class="card card--pad">
+                    <h3 class="card__title" style="margin-bottom:6px">分类营收占比</h3>
+                    <div class="chart chart--sm" id="chartCategory"></div>
+                </div>
+            </div>
+
+            <!-- 服务热销 -->
+            <div class="card card--pad" style="margin-bottom:20px">
+                <div class="row row--between" style="margin-bottom:6px">
+                    <h3 class="card__title">服务热销榜 TOP 10</h3>
+                    <span class="text-sm text-muted">按售出份数统计</span>
+                </div>
+                <div class="chart" id="chartProduct"></div>
+            </div>
+
+            <!-- 表格区 -->
+            <div class="grid grid--2">
+
+                <div class="card" style="overflow:hidden">
+                    <div class="card__head">
+                        <h3 class="card__title">顾客消费排行</h3>
+                        <span class="text-sm text-muted">TOP 10</span>
+                    </div>
+                    <div style="overflow-x:auto">
+                        <table class="table" id="customerTable"></table>
+                    </div>
+                </div>
+
+                <div class="card" style="overflow:hidden">
+                    <div class="card__head">
+                        <h3 class="card__title">待处理任务</h3>
+                        <span class="text-sm text-muted">待接单 + 代取中</span>
+                    </div>
+                    <div style="overflow-x:auto">
+                        <table class="table" id="pendingTable"></table>
+                    </div>
+                </div>
+
+            </div>
+
+            <p class="text-sm text-muted" style="margin-top:24px;text-align:center">
+                数据生成时间：<span id="genTime">—</span> ·
+                来源：<span id="genSource">—</span> ·
+                重新导出会刷新本页所有数字
+            </p>
+
+        </div>
+    </section>
+</main>
+
+<div id="app-footer"></div>
+
+<!-- 图表库用本地文件，不依赖网络 -->
+<script src="assets/js/echarts.min.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+    /* ==========================================================================
+       数据看板
+       --------------------------------------------------------------------------
+       四张图的数据全部来自 data.js 里的 stats 对象，也就是后端 /api/stats/*
+       接口的返回结果。页面本身不做任何计算，只负责"把数字画成图"。
+
+       图表用 ECharts，本地文件，断网也能画。
+       配色跟着全站的样式变量走，看起来是一套东西。
+       ========================================================================== */
+    (function () {
+        App.Layout.mount('about');
+
+        /* 运营数据只对管理账号开放。没登录先去登录，登录了但不是管理员
+           就在页面上拦下来 —— 公开页面里已经没有指向这里的链接，
+           这里再兜一道，避免直接输地址就能看。 */
+        if (!App.Auth.requireAdmin(function (reason) {
+            var guest = reason === 'guest';
+            document.querySelector('main').innerHTML =
+                '<div class="container" style="padding:80px 0">' +
+                '<div class="empty">' +
+                '<div class="empty__title">' +
+                (guest ? '请先登录' : '这个页面需要管理账号') + '</div>' +
+                '<div class="empty__desc">数据看板只对管理账号开放。' +
+                '如果你只是想看看网站，回 <a href="index.html">首页</a> 就行。</div>' +
+                '<a class="btn btn--primary" href="login.html?redirect=dashboard.html" ' +
+                'style="margin-top:18px">' + (guest ? '去登录' : '换个账号登录') + '</a>' +
+                '</div></div>';
+        })) return;
+
+        document.getElementById('subnav').innerHTML =
+            '<a class="subnav__item" href="about.html">平台介绍</a>' +
+            '<a class="subnav__item is-active" href="dashboard.html">数据看板</a>' +
+            '<a class="subnav__item" href="services.html">服务大厅</a>';
+
+        var stats = App.DB.stats || {};
+        var ov = stats.overview || {};
+
+        /* 全站统一配色：主色绿系 + 琥珀 + 少量蓝紫做区分 */
+        var PALETTE = ['#12693f', '#1c9a5c', '#3fb27f', '#8ecfae', '#e08a00', '#f2b544', '#1d4ed8', '#6d28d9'];
+        var AXIS_COLOR = '#89968f';
+        var LINE_COLOR = '#e4e9e5';
+
+        var meta = App.DB.meta || {};
+        document.getElementById('genTime').textContent = meta.generatedAt || '—';
+        document.getElementById('genSource').textContent = meta.source || '—';
+
+        /* ---------- 1. 关键指标卡 ---------- */
+        function kpi(label, value, unit, foot, cls, ic) {
+            return '<div class="kpi' + (cls ? ' ' + cls : '') + '">' +
+                '<div class="kpi__label">' + App.icon(ic || 'chart') + App.esc(label) + '</div>' +
+                '<div class="kpi__value">' + value +
+                (unit ? '<small>' + App.esc(unit) + '</small>' : '') + '</div>' +
+                (foot ? '<div class="kpi__foot">' + App.esc(foot) + '</div>' : '') +
+                '</div>';
+        }
+
+        document.getElementById('kpiGrid').innerHTML =
+            kpi('订单总量', ov.totalOrders || 0, '单', '含历史与今日', '', 'box') +
+            kpi('有效营收', '¥' + (ov.totalRevenue || 0), '', '不含已取消订单', 'kpi--accent', 'chart') +
+            kpi('完成率', ov.finishRate || 0, '%', '已完成 ' + (ov.finishedOrders || 0) + ' 单', '', 'check') +
+            kpi('客单价', '¥' + (ov.avgAmount || 0), '', '有效订单均值', '', 'filterTag') +
+            kpi('今日订单', ov.todayOrders || 0, '单', '今日营收 ¥' + (ov.todayRevenue || 0), '', 'clock') +
+            kpi('待处理', ov.pendingTaskCount || 0, '单', '待接单 + 代取中', '', 'truck') +
+            kpi('在售服务', ov.serviceCount || 0, '项', '可正常下单', '', 'pin') +
+            kpi('注册顾客', ov.customerCount || 0, '人', '含历史顾客', '', 'user');
+
+        /* 图表初始化统一加一层保护。
+           先探测 canvas 是否可用：ECharts 是画在 canvas 上的，环境不支持时
+           它的渲染循环会在后台不停抛异常刷屏，光靠 try/catch 拦不住（异常是异步抛的）。
+           所以先探测、再决定画不画。真实浏览器里这一步永远通过。 */
+        function canvasUsable() {
+            try {
+                var c = document.createElement('canvas');
+                return !!(c.getContext && c.getContext('2d'));
+            } catch (e) {
+                return false;
+            }
+        }
+
+        var CANVAS_OK = canvasUsable();
+
+        function chartFallback(id, msg) {
+            var box = document.getElementById(id);
+            if (!box) return;
+            box.innerHTML = '<div class="empty"><div class="empty__desc">' + App.esc(msg) + '</div></div>';
+        }
+
+        function safeChart(id, fn) {
+            if (typeof echarts === 'undefined') {
+                chartFallback(id, '图表脚本未加载，请检查 assets/js/echarts.min.js 是否存在');
+                return;
+            }
+            if (!CANVAS_OK) {
+                chartFallback(id, '当前环境不支持 canvas 绘图，图表已跳过（表格数据不受影响）');
+                return;
+            }
+            try {
+                fn();
+            } catch (e) {
+                chartFallback(id, '图表未能渲染：' + e.message);
+                if (window.console) console.warn('[dashboard] ' + id + ' 渲染失败', e);
+            }
+        }
+
+        /* ECharts 容器没尺寸时画不出来，统一在 window.load 后初始化，
+           确保 CSS 已经把高度算好 */
+        window.addEventListener('load', function () {
+            safeChart('chartTrend', initTrend);
+            safeChart('chartStatus', initStatus);
+            safeChart('chartCategory', initCategory);
+            safeChart('chartProduct', initProduct);
+
+            /* 窗口大小变化时重算：图表不会自动跟随容器宽度 */
+            var timer = null;
+            window.addEventListener('resize', function () {
+                clearTimeout(timer);
+                timer = setTimeout(function () {
+                    if (typeof echarts === 'undefined') return;
+                    ['chartTrend', 'chartStatus', 'chartCategory', 'chartProduct'].forEach(function (id) {
+                        var inst = echarts.getInstanceByDom(document.getElementById(id));
+                        if (inst) inst.resize();
+                    });
+                }, 160);
+            });
+        });
+
+        /* ---------- 2. 趋势：柱状订单量 + 折线营收，双 Y 轴 ---------- */
+        function initTrend() {
+            var daily = stats.daily || [];
+            var dates = daily.map(function (d) { return d.statDate.slice(5); });
+            var orders = daily.map(function (d) { return d.orderCnt; });
+            var revenue = daily.map(function (d) { return d.revenue; });
+
+            var chart = echarts.init(document.getElementById('chartTrend'));
+
+            chart.setOption({
+                color: ['#12693f', '#e08a00'],
+                grid: { left: 8, right: 8, top: 40, bottom: 8, containLabel: true },
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'shadow' },
+                    backgroundColor: 'rgba(23,35,28,.92)',
+                    borderWidth: 0,
+                    textStyle: { color: '#fff', fontSize: 12 }
+                },
+                legend: { data: ['订单量', '营收'], right: 0, top: 0, icon: 'roundRect', itemHeight: 8 },
+                xAxis: {
+                    type: 'category',
+                    data: dates,
+                    axisLine: { lineStyle: { color: LINE_COLOR } },
+                    axisTick: { show: false },
+                    axisLabel: { color: AXIS_COLOR, fontSize: 11, interval: Math.floor(dates.length / 8) }
+                },
+                yAxis: [
+                    {
+                        type: 'value',
+                        name: '单',
+                        nameTextStyle: { color: AXIS_COLOR, fontSize: 11 },
+                        splitLine: { lineStyle: { color: LINE_COLOR, type: 'dashed' } },
+                        axisLabel: { color: AXIS_COLOR, fontSize: 11 }
+                    },
+                    {
+                        type: 'value',
+                        name: '元',
+                        nameTextStyle: { color: AXIS_COLOR, fontSize: 11 },
+                        splitLine: { show: false },
+                        axisLabel: { color: AXIS_COLOR, fontSize: 11 }
+                    }
+                ],
+                series: [
+                    {
+                        name: '订单量',
+                        type: 'bar',
+                        data: orders,
+                        barMaxWidth: 16,
+                        itemStyle: { borderRadius: [4, 4, 0, 0] }
+                    },
+                    {
+                        name: '营收',
+                        type: 'line',
+                        yAxisIndex: 1,
+                        data: revenue,
+                        smooth: true,
+                        symbol: 'circle',
+                        symbolSize: 5,
+                        lineStyle: { width: 2.5 },
+                        areaStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: 'rgba(224,138,0,.22)' },
+                                { offset: 1, color: 'rgba(224,138,0,0)' }
+                            ])
+                        }
+                    }
+                ]
+            });
+        }
+
+        /* ---------- 3. 状态分布：环形图 ---------- */
+        function initStatus() {
+            var data = (stats.status || []).map(function (s, i) {
+                return {
+                    name: s.statusLabel,
+                    value: s.cnt,
+                    itemStyle: { color: PALETTE[i % PALETTE.length] }
+                };
+            });
+
+            var chart = echarts.init(document.getElementById('chartStatus'));
+
+            chart.setOption({
+                tooltip: {
+                    trigger: 'item',
+                    formatter: '{b}: {c} 单 ({d}%)',
+                    backgroundColor: 'rgba(23,35,28,.92)',
+                    borderWidth: 0,
+                    textStyle: { color: '#fff', fontSize: 12 }
+                },
+                legend: {
+                    orient: 'vertical',
+                    right: 0,
+                    top: 'center',
+                    icon: 'circle',
+                    itemHeight: 8,
+                    textStyle: { color: '#4a5a51', fontSize: 12 }
+                },
+                series: [{
+                    type: 'pie',
+                    radius: ['52%', '74%'],
+                    center: ['36%', '50%'],
+                    avoidLabelOverlap: true,
+                    itemStyle: { borderColor: '#fff', borderWidth: 2 },
+                    label: { show: false },
+                    emphasis: {
+                        label: { show: true, fontSize: 14, fontWeight: 700, formatter: '{b}\n{d}%' }
+                    },
+                    data: data
+                }]
+            });
+        }
+
+        /* ---------- 4. 分类营收：环形图 ---------- */
+        function initCategory() {
+            var data = (stats.category || []).map(function (c, i) {
+                return {
+                    name: c.categoryName,
+                    value: c.amount,
+                    itemStyle: { color: PALETTE[i % PALETTE.length] }
+                };
+            });
+
+            var chart = echarts.init(document.getElementById('chartCategory'));
+
+            chart.setOption({
+                tooltip: {
+                    trigger: 'item',
+                    formatter: '{b}: ¥{c} ({d}%)',
+                    backgroundColor: 'rgba(23,35,28,.92)',
+                    borderWidth: 0,
+                    textStyle: { color: '#fff', fontSize: 12 }
+                },
+                legend: {
+                    orient: 'vertical',
+                    right: 0,
+                    top: 'center',
+                    icon: 'circle',
+                    itemHeight: 8,
+                    textStyle: { color: '#4a5a51', fontSize: 12 }
+                },
+                series: [{
+                    type: 'pie',
+                    radius: ['52%', '74%'],
+                    center: ['36%', '50%'],
+                    itemStyle: { borderColor: '#fff', borderWidth: 2 },
+                    label: { show: false },
+                    emphasis: {
+                        label: { show: true, fontSize: 14, fontWeight: 700, formatter: '{b}\n¥{c}' }
+                    },
+                    data: data
+                }]
+            });
+        }
+
+        /* ---------- 5. 服务热销：横向条形（倒序，第一名在最上面） ---------- */
+        function initProduct() {
+            var list = (stats.productTop || []).slice().reverse();
+            var names = list.map(function (p) { return p.productName; });
+            var values = list.map(function (p) { return p.qty; });
+
+            var chart = echarts.init(document.getElementById('chartProduct'));
+
+            chart.setOption({
+                grid: { left: 8, right: 48, top: 10, bottom: 8, containLabel: true },
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'shadow' },
+                    formatter: function (ps) {
+                        var p = ps[0];
+                        return p.name + '<br/>售出 ' + p.value + ' 份';
+                    },
+                    backgroundColor: 'rgba(23,35,28,.92)',
+                    borderWidth: 0,
+                    textStyle: { color: '#fff', fontSize: 12 }
+                },
+                xAxis: {
+                    type: 'value',
+                    splitLine: { lineStyle: { color: LINE_COLOR, type: 'dashed' } },
+                    axisLabel: { color: AXIS_COLOR, fontSize: 11 }
+                },
+                yAxis: {
+                    type: 'category',
+                    data: names,
+                    axisLine: { show: false },
+                    axisTick: { show: false },
+                    axisLabel: { color: '#4a5a51', fontSize: 12 }
+                },
+                series: [{
+                    type: 'bar',
+                    data: values,
+                    barMaxWidth: 16,
+                    itemStyle: {
+                        borderRadius: [0, 4, 4, 0],
+                        color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                            { offset: 0, color: '#1c9a5c' },
+                            { offset: 1, color: '#12693f' }
+                        ])
+                    },
+                    label: { show: true, position: 'right', color: AXIS_COLOR, fontSize: 11 }
+                }]
+            });
+        }
+
+        /* ---------- 6. 两张表 ---------- */
+        var customers = stats.customerTop || [];
+        document.getElementById('customerTable').innerHTML =
+            '<thead><tr><th>顾客</th><th>订单数</th><th class="num">累计消费</th></tr></thead>' +
+            '<tbody>' + customers.map(function (c) {
+                return '<tr>' +
+                    '<td><b>' + App.esc(c.custName) + '</b>' +
+                    '<div class="text-sm text-muted mono">' + App.esc(c.phone || '') + '</div></td>' +
+                    '<td>' + c.orderCnt + '</td>' +
+                    '<td class="num"><span class="price"><span class="price__cur">¥</span>' +
+                    '<span style="font-size:14px">' + App.money(c.totalAmount) + '</span></span></td>' +
+                    '</tr>';
+            }).join('') + '</tbody>';
+
+        var pending = (stats.pending || []).slice(0, 8);
+        document.getElementById('pendingTable').innerHTML =
+            '<thead><tr><th>订单号</th><th>取件码</th><th>状态</th><th>驿站</th></tr></thead>' +
+            '<tbody>' + pending.map(function (p) {
+                return '<tr>' +
+                    '<td class="mono" style="font-size:12.5px">' + App.esc(p.orderNo) + '</td>' +
+                    '<td class="mono">' + App.esc(p.pickupCode) + '</td>' +
+                    '<td>' + App.UI.statusBadge(p.status,
+                        p.status === 'SHIPPED' ? '代取中' : '待接单') + '</td>' +
+                    '<td class="text-sm text-muted">' + App.esc(p.stationName) + '</td>' +
+                    '</tr>';
+            }).join('') + '</tbody>';
+    })();
+</script>
+
+</body>
+</html>

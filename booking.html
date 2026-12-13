@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>预约下单 · 校园快递代取</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2312693f'/%3E%3Cpath d='M12 5l6 3.2v7.6L12 19l-6-3.2V8.2L12 5z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<div id="app-nav"></div>
+
+<main>
+    <div class="container page-head">
+        <nav class="crumb" aria-label="面包屑">
+            <a href="index.html">首页</a>
+            <span class="crumb__sep">/</span>
+            <a href="services.html">服务大厅</a>
+            <span class="crumb__sep">/</span>
+            <a href="service-detail.html" id="crumbDetail">服务详情</a>
+            <span class="crumb__sep">/</span>
+            <span class="crumb__current">预约下单</span>
+        </nav>
+
+        <div class="subnav" id="subnav"></div>
+    </div>
+
+    <section class="section--tight" style="padding-top:28px">
+        <div class="container" id="root"></div>
+    </section>
+</main>
+
+<div id="app-footer"></div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+    /* ==========================================================================
+       预约下单
+       --------------------------------------------------------------------------
+       这是整个网站唯一"写入数据"的表单页。静态站没有服务端，
+       所以提交后做的事情是：组装一个订单对象 → 存进 localStorage → 跳到详情页。
+
+       真实系统（OrderService.create）做的是另一套：一个事务里六步 ——
+       插订单头、批量插明细、逐条扣库存、插支付流水、清购物车、提交。
+       两边的字段结构刻意保持一致，方便对照着讲。
+       ========================================================================== */
+    (function () {
+        App.Layout.mount('services');
+
+        if (!App.Auth.requireLogin()) return;
+
+        var ALL = App.DB.services || [];
+        var id = Number(App.qs('id'));
+        var svc = ALL.filter(function (s) { return s.id === id; })[0];
+        var root = document.getElementById('root');
+
+        document.getElementById('subnav').innerHTML =
+            '<a class="subnav__item" href="services.html">全部服务</a>' +
+            '<a class="subnav__item" href="service-detail.html?id=' + (svc ? svc.id : '') + '">服务详情</a>' +
+            '<a class="subnav__item is-active" href="booking.html?id=' + (svc ? svc.id : '') + '">预约下单</a>' +
+            '<a class="subnav__item" href="cart.html">待取清单</a>';
+
+        if (svc) {
+            document.getElementById('crumbDetail').href = 'service-detail.html?id=' + svc.id;
+        }
+
+        if (!svc) {
+            root.innerHTML = '<div class="card">' + App.UI.empty(
+                '没有选择服务',
+                '请先在服务大厅选一个代取服务，再进入下单页',
+                '<a class="btn btn--primary btn--sm" href="services.html" style="margin-top:16px">去服务大厅</a>'
+            ) + '</div>';
+            return;
+        }
+
+        if (svc.status !== 'ON_SALE') {
+            root.innerHTML = '<div class="card">' + App.UI.empty(
+                '这个服务已经下架',
+                '「' + App.esc(svc.productName) + '」暂时不能下单，换一个服务试试。',
+                '<a class="btn btn--primary btn--sm" href="services.html" style="margin-top:16px">去服务大厅</a>'
+            ) + '</div>';
+            return;
+        }
+
+        var MAX = Math.max(1, Math.min(Number(svc.stock || 0), 20));
+        var qty = 1;
+
+        /* ---------- 时段选项：今天 / 明天 / 后天，各三个时段 ----------
+           具体算法在 app.js 的 App.slots() 里，购物车结算页用的是同一份，
+           改时段规则只改一处。 */
+        var slots = App.slots();
+
+        var STATIONS = ['菜鸟驿站·东区店', '京东快递·西区点', '顺丰驿站·南门', '邮政快递·北区点'];
+
+        /* ---------- 加购项 ----------
+           加急 / 保价是固定价，直接读商品价；
+           送货上楼是"按楼层 + 件量"算出来的，不是一个固定价商品：
+           用户勾了以后还得选"送到几层"，费用由 App.Upstairs.quote() 实时算。
+           这样 1 件小件送 2 层和 3 件大件送 6 层，价格才是合理的差异。
+           超大件（weightUnit = 0）不给选：单人搬不动，接了单也交付不了。 */
+        var AD = App.DB.addons || [];
+        var sizeName = String(svc.categoryName || '').replace('代取', '');
+
+        var upAddon = AD.filter(function (a) {
+            return a.productName.indexOf('送货上楼') === 0;
+        })[0] || null;
+        var rushAddon = AD.filter(function (a) {
+            return a.productName.indexOf('加急') > -1;
+        })[0] || null;
+        var insureList = AD.filter(function (a) {
+            return a.productName.indexOf('保价') === 0;
+        });
+
+        var canUpstairs = App.Upstairs.canGoUpstairs(svc);
+        var FLOORS = [];
+        for (var f = App.Upstairs.MIN_FLOOR; f <= App.Upstairs.MAX_FLOOR; f++) FLOORS.push(f);
+
+        var addon = { up: false, rush: false, insureId: null, floor: 3 };
+
+        /* 上楼那一行：能上就给勾选框，不能上（超大件）就说明原因 */
+        var upRowHtml;
+        if (upAddon && canUpstairs) {
+            upRowHtml =
+                '<div class="addon__item addon__item--up">' +
+                '<label class="addon__check">' +
+                '<input type="checkbox" id="addonUp">' +
+                '<span class="addon__body">' +
+                '<span class="addon__name">送货上楼</span>' +
+                '<span class="addon__desc">宿舍楼下 → 宿舍门口，按楼层与件量计价</span>' +
+                '</span>' +
+                '</label>' +
+                '<span class="addon__price" id="upFee">—</span>' +
+                '</div>' +
+                '<div class="up-floor" id="upFloorBox">' +
+                '<span class="up-floor__label">送到几层</span>' +
+                '<select class="select select--sm" id="upFloor">' +
+                FLOORS.map(function (n) {
+                    return '<option value="' + n + '"' + (n === addon.floor ? ' selected' : '') + '>' +
+                        n + ' 层</option>';
+                }).join('') +
+                '</select>' +
+                '<span class="up-floor__hint" id="upHint"></span>' +
+                '</div>';
+        } else {
+            upRowHtml =
+                '<div class="addon__item addon__item--off">' +
+                '<span class="addon__body">' +
+                '<span class="addon__name">送货上楼</span>' +
+                '<span class="addon__desc">超大件单人搬不动，暂不提供上楼，需自行到楼下取</span>' +
+                '</span>' +
+                '<span class="addon__price">—</span>' +
+                '</div>';
+        }
+
+        var rushRowHtml = rushAddon
+            ? '<label class="addon__item">' +
+              '<input type="checkbox" id="addonRush">' +
+              '<span class="addon__body">' +
+              '<span class="addon__name">' + App.esc(rushAddon.productName) + '</span>' +
+              '<span class="addon__desc">' + App.esc(rushAddon.serviceSpec) + '</span>' +
+              '</span>' +
+              '<span class="addon__price">+¥' + App.money(rushAddon.price) + '</span>' +
+              '</label>'
+            : '';
+
+        var insureRowHtml = insureList.length
+            ? '<div class="addon__item">' +
+              '<span class="addon__body">' +
+              '<span class="addon__name">保价服务</span>' +
+              '<span class="addon__desc">丢失或损坏按保额赔付，可不选</span>' +
+              '</span>' +
+              '<select class="select select--sm" id="addonInsure">' +
+              '<option value="">不保价</option>' +
+              insureList.map(function (a) {
+                  return '<option value="' + a.id + '">' + App.esc(a.productName) + ' +¥' +
+                      App.money(a.price) + '</option>';
+              }).join('') +
+              '</select>' +
+              '</div>'
+            : '';
+
+
+        /* ---------- 渲染 ---------- */
+        root.innerHTML =
+            '<div class="layout-2col">' +
+
+            '<div class="card card--pad">' +
+            '<h2 style="font-size:20px;letter-spacing:-.02em">填写代取信息</h2>' +
+            '<p class="text-sm text-muted" style="margin-top:6px">' +
+            '取件码只有接单的代取同学能看到，不会公开展示。</p>' +
+
+            '<div class="grid grid--2" style="gap:18px;margin-top:24px">' +
+
+            '<div class="field">' +
+            '<label class="field__label" for="fCode">取件码 <span class="req">*</span></label>' +
+            '<input class="input" id="fCode" placeholder="如 A0780" maxlength="20">' +
+            '</div>' +
+
+            '<div class="field">' +
+            '<label class="field__label" for="fStation">取件驿站 <span class="req">*</span></label>' +
+            '<select class="select" id="fStation">' +
+            STATIONS.map(function (s) { return '<option>' + s + '</option>'; }).join('') +
+            '</select>' +
+            '</div>' +
+
+            '<div class="field">' +
+            '<label class="field__label" for="fExpect">期望送达时段 <span class="req">*</span></label>' +
+            '<select class="select" id="fExpect">' +
+            slots.map(function (s) {
+                return '<option value="' + s.value + '">' + s.label + '</option>';
+            }).join('') +
+            '</select>' +
+            '</div>' +
+
+            '<div class="field">' +
+            '<label class="field__label" for="fPhone">联系电话 <span class="req">*</span></label>' +
+            '<input class="input" id="fPhone" placeholder="11 位手机号，如 13800138000" inputmode="numeric">' +
+            '</div>' +
+
+            '<div class="field">' +
+            '<label class="field__label" for="fQty">数量</label>' +
+            '<div class="qty">' +
+            '<button class="qty__btn" id="qtyMinus" type="button">−</button>' +
+            '<input class="qty__input" id="fQty" value="1" inputmode="numeric">' +
+            '<button class="qty__btn" id="qtyPlus" type="button">+</button>' +
+            '</div>' +
+            '</div>' +
+
+            '<div class="field" style="grid-column:1/-1">' +
+            '<label class="field__label" for="fAddr">送达地址 <span class="req">*</span></label>' +
+            '<input class="input" id="fAddr" placeholder="如 东区 3 号楼 502">' +
+            '</div>' +
+
+            '<div class="field" style="grid-column:1/-1">' +
+            '<label class="field__label" for="fRemark">备注</label>' +
+            '<textarea class="textarea" id="fRemark" placeholder="如：包裹较大需要两个人、放宿舍门口即可"></textarea>' +
+            '</div>' +
+
+            '</div>' +
+
+            /* 加购项：默认只送到楼下，需要上楼 / 加急 / 保价在这里勾 */
+            '<div class="addon-box">' +
+            '<div class="addon-box__head">' +
+            '<b>可选加购</b>' +
+            '<span class="text-sm text-muted">默认送到宿舍楼下并拍照通知，不额外收费</span>' +
+            '</div>' +
+            upRowHtml + rushRowHtml + insureRowHtml +
+            '</div>' +
+
+            /* 上楼费的算式摊在这里：当量怎么来、命中哪一档、乘几层 */
+            '<div id="upExplain"></div>' +
+
+            '<div class="note note--info" style="margin-top:22px">' +
+            '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+            'stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/>' +
+            '<path d="M12 11v6"/><path d="M12 7.5v.5"/></svg>' +
+            '<span>提交后会生成一笔「待支付」订单，在订单详情里点"立即支付"即可进入待接单队列。' +
+            '演示环境不会真的扣款。</span>' +
+            '</div>' +
+            '</div>' +
+
+            /* 右侧合计 */
+            '<aside class="side-sticky">' +
+            '<div class="card card--pad">' +
+            '<div class="row" style="gap:12px">' +
+            '<div class="order-row__thumb">' + App.icon('box') + '</div>' +
+            '<div>' +
+            '<div style="font-weight:700;font-size:15px">' + App.esc(svc.productName) + '</div>' +
+            '<div class="text-sm text-muted">' + App.esc(svc.categoryName || '') + '</div>' +
+            '</div>' +
+            '</div>' +
+
+            '<hr class="hr">' +
+
+            '<div class="summary-row"><span>单价</span>' +
+            '<span class="summary-row__val">¥' + App.money(svc.price) + ' / ' + App.esc(svc.unit) + '</span></div>' +
+            '<div class="summary-row"><span>数量</span>' +
+            '<span class="summary-row__val" id="sumQty">1</span></div>' +
+            '<div id="sumAddonRows"></div>' +
+            '<div class="summary-row"><span>今日剩余</span>' +
+            '<span class="summary-row__val">' + (svc.stock || 0) + ' 份</span></div>' +
+
+            '<div class="summary-total">' +
+            '<span>应付金额</span>' +
+            '<span class="price"><span class="price__cur">¥</span>' +
+            '<span class="price__num" style="font-size:26px" id="sumTotal">' +
+            App.money(svc.price) + '</span></span>' +
+            '</div>' +
+
+            '<button class="btn btn--primary btn--block btn--lg" id="btnSubmit" style="margin-top:18px">' +
+            '提交订单</button>' +
+            '<a class="btn btn--text btn--block" href="service-detail.html?id=' + svc.id +
+            '" style="margin-top:8px">返回服务详情</a>' +
+            '</div>' +
+            '</aside>' +
+
+            '</div>';
+
+        /* ---------- 数量、加购与合计联动 ----------
+           合计 = 主服务单价 × 数量 + 上楼费 + 加急（按单）+ 保价（按次）。
+           上楼费和别的加购项不一样：它不按"件"乘，而是先把件型折成当量，
+           再按当量选档位、按楼层算钱 —— 所以数量从 2 件变 3 件时，
+           档位可能从"少量"跳到"中量"，每层单价也跟着变。 */
+        function upstairsQuote() {
+            if (!canUpstairs) return null;
+            return App.Upstairs.quote([{ productId: svc.id, qty: qty }], addon.floor);
+        }
+
+        function addonTotal() {
+            var t = 0;
+            var q = upstairsQuote();
+            if (addon.up && q && q.applied) t += q.amount;
+            if (addon.rush && rushAddon) t += Number(rushAddon.price);
+            if (addon.insureId) {
+                var ins = insureList.filter(function (a) { return a.id === addon.insureId; })[0];
+                if (ins) t += Number(ins.price);
+            }
+            return t;
+        }
+
+        function addonRowHtml(label, amount) {
+            return '<div class="summary-row"><span>' + App.esc(label) + '</span>' +
+                '<span class="summary-row__val">+¥' + App.money(amount) + '</span></div>';
+        }
+
+        function syncTotal() {
+            document.getElementById('sumQty').textContent = qty;
+            document.getElementById('fQty').value = qty;
+
+            /* 上楼的三个 DOM：勾选框、楼层下拉、说明文字。
+               没勾的时候也照样算一遍并显示价格，用户才知道勾下去要花多少钱。 */
+            var q = upstairsQuote();
+            var feeEl = document.getElementById('upFee');
+            var hintEl = document.getElementById('upHint');
+            var floorEl = document.getElementById('upFloor');
+            var boxEl = document.getElementById('upFloorBox');
+
+            if (boxEl) {
+                boxEl.classList.toggle('is-off', !addon.up);
+                if (floorEl) floorEl.disabled = !addon.up;
+            }
+            if (feeEl) {
+                feeEl.textContent = (addon.up && q && q.applied)
+                    ? '+¥' + App.money(q.amount)
+                    : (q && q.applied ? '约 ¥' + App.money(q.amount) : '—');
+            }
+            if (hintEl && q) {
+                hintEl.textContent = q.applied
+                    ? '本单当量 ' + q.weight + '（' + q.levelName + '）· 每层 ¥' +
+                      App.money(q.floorPrice) + ' × ' + q.floors + ' 层 = ¥' + App.money(q.amount)
+                    : q.message;
+            }
+
+            var rows = '';
+            if (addon.up && q && q.applied) {
+                rows += addonRowHtml('送货上楼（' + q.floor + ' 层·' + q.levelName + '）', q.amount);
+            }
+            if (addon.rush && rushAddon) {
+                rows += addonRowHtml(rushAddon.productName, Number(rushAddon.price));
+            }
+            if (addon.insureId) {
+                var ins = insureList.filter(function (a) { return a.id === addon.insureId; })[0];
+                if (ins) rows += addonRowHtml(ins.productName, Number(ins.price));
+            }
+            document.getElementById('sumAddonRows').innerHTML = rows;
+
+            /* 上楼费的"计算过程"跟着数量和楼层实时变 */
+            var explainEl = document.getElementById('upExplain');
+            if (explainEl) {
+                explainEl.innerHTML = App.Upstairs.explainHtml(
+                    [{ productId: svc.id, qty: qty }], addon.floor);
+            }
+
+            var total = Number(svc.price) * qty + addonTotal();
+            document.getElementById('sumTotal').textContent = App.money(total);
+        }
+
+        /* 加购项勾选：改完立刻重算，不让用户猜价格怎么变的 */
+        var upEl = document.getElementById('addonUp');
+        if (upEl) {
+            upEl.addEventListener('change', function () {
+                addon.up = this.checked;
+                syncTotal();
+            });
+        }
+        var floorSelect = document.getElementById('upFloor');
+        if (floorSelect) {
+            floorSelect.addEventListener('change', function () {
+                addon.floor = Number(this.value) || 3;
+                syncTotal();
+            });
+        }
+        var rushEl = document.getElementById('addonRush');
+        if (rushEl) {
+            rushEl.addEventListener('change', function () {
+                addon.rush = this.checked;
+                syncTotal();
+            });
+        }
+        var insEl = document.getElementById('addonInsure');
+        if (insEl) {
+            insEl.addEventListener('change', function () {
+                addon.insureId = this.value ? Number(this.value) : null;
+                syncTotal();
+            });
+        }
+
+        document.getElementById('qtyMinus').addEventListener('click', function () {
+            if (qty > 1) { qty--; syncTotal(); }
+        });
+        document.getElementById('qtyPlus').addEventListener('click', function () {
+            if (qty < MAX) { qty++; syncTotal(); }
+            else App.UI.toast('单次最多 ' + MAX + ' 份', 'err');
+        });
+        document.getElementById('fQty').addEventListener('change', function (e) {
+            qty = Math.max(1, Math.min(MAX, parseInt(e.target.value, 10) || 1));
+            syncTotal();
+        });
+
+        /* 手机号输入框：只留数字、最多 11 位 */
+        App.phoneInput(document.getElementById('fPhone'));
+
+        /* ---------- 提交 ---------- */
+        document.getElementById('btnSubmit').addEventListener('click', function () {
+            var code = document.getElementById('fCode').value.trim();
+            var phone = document.getElementById('fPhone').value.trim();
+            var addr = document.getElementById('fAddr').value.trim();
+            var station = document.getElementById('fStation').value;
+            var expect = document.getElementById('fExpect').value;
+            var remark = document.getElementById('fRemark').value.trim();
+
+            /* 前端校验只是"体验"，真正的约束必须在数据库（NOT NULL、外键、CHECK） */
+            if (!code) {
+                App.UI.toast('请填写取件码', 'err');
+                document.getElementById('fCode').focus();
+                return;
+            }
+            var phoneEl = document.getElementById('fPhone');
+            var ph = App.validPhone(phone);
+            if (!ph.ok) {
+                App.fieldErr(phoneEl, ph.msg);
+                return;
+            }
+            phone = ph.clean;
+            if (!addr) {
+                App.UI.toast('请填写送达地址', 'err');
+                document.getElementById('fAddr').focus();
+                return;
+            }
+
+            var items = [{
+                productId: svc.id,
+                productName: svc.productName,
+                price: Number(svc.price),
+                unit: svc.unit,
+                qty: qty
+            }];
+
+            /* 加购项也进明细：订单里能看出"这单花了 2 块，其中 1 块是上楼费"。
+               上楼费按公式算出来，所以这里直接存"算好的总额 + 数量 1"，
+               而不是存单价 × 件数 —— 单价是"每层多少钱"，乘件数会是错的。 */
+            var upQ = upstairsQuote();
+            if (addon.up && upQ && upQ.applied) {
+                items.push({
+                    productId: upAddon.id,
+                    productName: '送货上楼（' + upQ.floor + ' 层·' + upQ.levelName + '）',
+                    price: upQ.amount,
+                    unit: '单',
+                    qty: 1
+                });
+            }
+            if (addon.rush && rushAddon) {
+                items.push({
+                    productId: rushAddon.id,
+                    productName: rushAddon.productName,
+                    price: Number(rushAddon.price),
+                    unit: rushAddon.unit,
+                    qty: 1
+                });
+            }
+            if (addon.insureId) {
+                var picked = insureList.filter(function (a) { return a.id === addon.insureId; })[0];
+                if (picked) {
+                    items.push({
+                        productId: picked.id,
+                        productName: picked.productName,
+                        price: Number(picked.price),
+                        unit: picked.unit,
+                        qty: 1
+                    });
+                }
+            }
+
+            var order = App.Order.create({
+                items: items,
+                totalAmount: Number(svc.price) * qty + addonTotal(),
+                /* 楼层单独记一份，和 orders.upstairs_floor 对应；
+                   金额已经在那条"送货上楼"明细里了 */
+                upstairsFloor: (addon.up && upQ && upQ.applied) ? upQ.floor : 0,
+                stationName: station,
+                /* 不再收快递公司：知道在哪个驿站、有取件码就能取件；字段留着兼容历史订单 */
+                expressCompany: '',
+                pickupCode: code,
+                phone: phone,
+                address: addr,
+                expectTime: expect,
+                remark: remark
+            });
+
+            if (!order) {
+                App.UI.toast('下单失败，请重新登录', 'err');
+                return;
+            }
+
+            /* 把商品从待取清单里移掉：已经下单的东西不该还挂在清单里 */
+            var cart = App.Cart.all().filter(function (it) {
+                return !(it.productId === svc.id && it.station === station && it.pickupCode === code);
+            });
+            App.Cart.clear();
+            cart.forEach(function (it) {
+                var s = ALL.filter(function (x) { return x.id === it.productId; })[0];
+                if (s) App.Cart.add(s, it.qty, it);
+            });
+            App.Layout.syncCartBadge();
+
+            App.UI.toast('下单成功，订单号 ' + order.orderNo, 'ok');
+            setTimeout(function () {
+                location.href = 'order-detail.html?no=' + encodeURIComponent(order.orderNo);
+            }, 700);
+        });
+
+        syncTotal();
+    })();
+</script>
+
+</body>
+</html>

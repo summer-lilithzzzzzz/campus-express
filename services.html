@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>服务大厅 · 校园快递代取</title>
+    <meta name="description" content="浏览全部校园快递代取服务：小件、大件、加急与增值服务，支持按分类筛选、关键词搜索与价格排序。">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2312693f'/%3E%3Cpath d='M12 5l6 3.2v7.6L12 19l-6-3.2V8.2L12 5z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<div id="app-nav"></div>
+
+<main>
+
+    <!-- 页面头：面包屑说明层级，子导航是三级页面的入口 -->
+    <div class="container page-head">
+        <nav class="crumb" aria-label="面包屑">
+            <a href="index.html">首页</a>
+            <span class="crumb__sep">/</span>
+            <span class="crumb__current">服务大厅</span>
+        </nav>
+
+        <h1 class="page-head__title">服务大厅</h1>
+        <p class="page-head__desc">
+            共 <b id="totalSvc">—</b> 个在售服务项目。价格按下单份数计算，
+            每个项目每天有接单上限，满额后当日不可下单。
+        </p>
+
+        <div class="subnav" id="subnav"></div>
+    </div>
+
+    <section class="section--tight">
+        <div class="container">
+
+            <!-- 筛选栏 -->
+            <div class="filter-bar">
+                <input type="text" class="input" id="kwInput" placeholder="搜索服务名称、编码或规格说明">
+
+                <select class="select" id="sortSelect">
+                    <option value="default">默认排序</option>
+                    <option value="priceAsc">价格从低到高</option>
+                    <option value="priceDesc">价格从高到低</option>
+                    <option value="salesDesc">销量优先</option>
+                </select>
+
+                <button class="btn btn--ghost btn--sm" id="btnReset">重置</button>
+
+                <span class="spacer"></span>
+                <span class="text-sm text-muted" id="resultInfo"></span>
+            </div>
+
+            <!-- 服务列表 -->
+            <div class="grid grid--3" id="svcGrid"></div>
+
+            <!-- 分页 -->
+            <div id="pagerBox"></div>
+
+        </div>
+    </section>
+
+</main>
+
+<div id="app-footer"></div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+    /* ==========================================================================
+       服务大厅
+       --------------------------------------------------------------------------
+       这个页面的核心是"一份数据 + 三个筛选条件 + 一个分页"。
+       要注意的是：**筛选和分页都在浏览器里做**，不是查数据库。
+
+       为什么可以这么做：服务只有 21 条，全部装进内存也就几十 KB，
+       前端过滤一遍是微秒级的事。如果数据换成 10 万条，就必须改成
+       后端分页（我们真实的 Spring Boot 接口就是这么做的，见 ProductController）。
+
+       静态站数据量小，在前端过滤就够了；真实系统数据多了要放到后端分页。
+       ========================================================================== */
+    (function () {
+        var ALL = App.DB.services || [];
+        var CATS = App.DB.categories || [];
+        var TOP = (App.DB.stats && App.DB.stats.productTop) || [];
+
+        /* 销量映射：以订单明细统计出的份数为准，比 product.salesCount 更可信 */
+        var soldMap = {};
+        TOP.forEach(function (t) { soldMap[t.productId] = t.qty; });
+
+        App.Layout.mount('services');
+
+        /* ---------- 页面状态 ---------- */
+        var state = {
+            cat: Number(App.qs('cat')) || 0,   // 0 = 全部
+            kw: '',
+            sort: 'default',
+            page: 1,
+            size: 9                            // 3 列 × 3 行
+        };
+
+        /* ---------- 子导航：全部 + 每个"有主服务"的分类 ----------
+           "送货上楼"这个分类里全是加购项，serviceCount = 0，
+           放在这里点进去会是空列表，所以直接跳过。 */
+        function renderSubnav() {
+            var items = [{ id: 0, name: '全部服务' }].concat(
+                CATS.filter(function (c) {
+                    return (c.serviceCount === undefined || c.serviceCount === null) ? true : c.serviceCount > 0;
+                }).map(function (c) {
+                    return { id: c.id, name: c.categoryName };
+                })
+            );
+
+            document.getElementById('subnav').innerHTML = items.map(function (it) {
+                var active = it.id === state.cat ? ' is-active' : '';
+                var href = it.id === 0 ? 'services.html' : 'services.html?cat=' + it.id;
+                return '<a class="subnav__item' + active + '" href="' + href + '">' +
+                    App.esc(it.name) + '</a>';
+            }).join('');
+        }
+
+        /* ---------- 过滤 + 排序 ---------- */
+        function compute() {
+            /* 只列在售的：下架的服务不进大厅。
+               库里留了一条下架的"冷链代取"作为测试夹具，用来验证上下架过滤，
+               它出现在这里只会让访客困惑"为什么有个不能买的东西"。 */
+            var list = ALL.filter(function (s) { return s.status === 'ON_SALE'; });
+
+            if (state.cat) {
+                list = list.filter(function (s) { return s.categoryId === state.cat; });
+            }
+
+            if (state.kw) {
+                var kw = state.kw.toLowerCase();
+                list = list.filter(function (s) {
+                    return (s.productName || '').toLowerCase().indexOf(kw) >= 0
+                        || (s.productCode || '').toLowerCase().indexOf(kw) >= 0
+                        || (s.serviceSpec || '').toLowerCase().indexOf(kw) >= 0;
+                });
+            }
+
+            switch (state.sort) {
+                case 'priceAsc':
+                    list.sort(function (a, b) { return a.price - b.price; });
+                    break;
+                case 'priceDesc':
+                    list.sort(function (a, b) { return b.price - a.price; });
+                    break;
+                case 'salesDesc':
+                    list.sort(function (a, b) {
+                        return (soldMap[b.id] || 0) - (soldMap[a.id] || 0);
+                    });
+                    break;
+                default:
+                    /* 默认：在售的排前面，再按分类、编号排 */
+                    list.sort(function (a, b) {
+                        if (a.status !== b.status) return a.status === 'ON_SALE' ? -1 : 1;
+                        if (a.categoryId !== b.categoryId) return a.categoryId - b.categoryId;
+                        return a.id - b.id;
+                    });
+            }
+            return list;
+        }
+
+        /* ---------- 渲染 ---------- */
+        function render() {
+            var list = compute();
+            var total = list.length;
+            var pages = Math.max(1, Math.ceil(total / state.size));
+
+            if (state.page > pages) state.page = pages;
+
+            var start = (state.page - 1) * state.size;
+            var pageItems = list.slice(start, start + state.size);
+
+            var grid = document.getElementById('svcGrid');
+
+            if (!pageItems.length) {
+                grid.innerHTML = '';
+                document.getElementById('pagerBox').innerHTML =
+                    App.UI.empty('没有匹配的服务',
+                        '换个关键词，或者点“重置”回到全部列表',
+                        '<a class="btn btn--ghost btn--sm" href="services.html" style="margin-top:16px">看全部服务</a>');
+                document.getElementById('resultInfo').textContent = '共 0 个结果';
+            } else {
+                grid.innerHTML = pageItems.map(function (s) {
+                    return App.UI.serviceCard(s, soldMap[s.id] || 0);
+                }).join('');
+
+                document.getElementById('pagerBox').innerHTML = App.UI.pager(state.page, pages);
+                document.getElementById('resultInfo').textContent =
+                    '共 ' + total + ' 个结果 · 第 ' + state.page + '/' + pages + ' 页';
+            }
+
+            document.getElementById('totalSvc').textContent =
+                ALL.filter(function (s) { return s.status === 'ON_SALE'; }).length;
+
+            /* 分页按钮用事件委托：新渲染出来的按钮不用一个个绑定 */
+            document.getElementById('pagerBox').querySelectorAll('.pager__btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var p = Number(btn.dataset.page);
+                    if (!p || btn.disabled) return;
+                    state.page = p;
+                    render();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                });
+            });
+        }
+
+        /* ---------- 事件绑定 ---------- */
+        renderSubnav();
+        render();
+
+        document.getElementById('kwInput').addEventListener('input', App.debounce(function (e) {
+            state.kw = e.target.value.trim();
+            state.page = 1;
+            render();
+        }, 220));
+
+        document.getElementById('sortSelect').addEventListener('change', function (e) {
+            state.sort = e.target.value;
+            state.page = 1;
+            render();
+        });
+
+        document.getElementById('btnReset').addEventListener('click', function () {
+            document.getElementById('kwInput').value = '';
+            document.getElementById('sortSelect').value = 'default';
+            state.kw = '';
+            state.sort = 'default';
+            state.page = 1;
+            render();
+        });
+    })();
+</script>
+
+</body>
+</html>

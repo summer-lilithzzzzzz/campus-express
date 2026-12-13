@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>我的订单 · 校园快递代取</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2312693f'/%3E%3Cpath d='M12 5l6 3.2v7.6L12 19l-6-3.2V8.2L12 5z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<div id="app-nav"></div>
+
+<main>
+    <div class="container page-head">
+        <nav class="crumb" aria-label="面包屑">
+            <a href="index.html">首页</a>
+            <span class="crumb__sep">/</span>
+            <a href="member.html">我的中心</a>
+            <span class="crumb__sep">/</span>
+            <span class="crumb__current">我的订单</span>
+        </nav>
+
+        <h1 class="page-head__title">我的订单</h1>
+        <p class="page-head__desc">
+            共 <b id="totalCount">—</b> 笔订单。点任意一笔可以查看代取进度与取件码。
+        </p>
+
+        <div class="subnav" id="subnav"></div>
+    </div>
+
+    <section class="section--tight">
+        <div class="container">
+
+            <!-- 状态筛选 -->
+            <div class="filter-bar" style="gap:8px">
+                <div class="row" style="gap:8px;flex-wrap:wrap" id="chips"></div>
+                <span class="spacer"></span>
+                <span class="text-sm text-muted" id="resultInfo"></span>
+            </div>
+
+            <div class="card" style="overflow:hidden">
+                <div id="orderList"></div>
+            </div>
+
+            <div id="pagerBox"></div>
+
+        </div>
+    </section>
+</main>
+
+<div id="app-footer"></div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+    /* ==========================================================================
+       我的订单
+       --------------------------------------------------------------------------
+       和"服务大厅"一样，筛选与分页都在前端完成，因为一个学生最多几十单。
+       真实系统里是 GET /api/orders?status=X&page=1&size=10，
+       服务端用 COUNT + LIMIT OFFSET 分页，并强制把 customerId 改成登录人自己。
+       ========================================================================== */
+    (function () {
+        App.Layout.mount('member');
+
+        if (!App.Auth.requireLogin()) return;
+
+        var TABS = [
+            { key: '', name: '全部' },
+            { key: 'PENDING_PAY', name: '待支付' },
+            { key: 'PENDING_SHIP', name: '待接单' },
+            { key: 'SHIPPED', name: '代取中' },
+            { key: 'FINISHED', name: '已完成' },
+            { key: 'CANCELLED', name: '已取消' }
+        ];
+
+        var ALL = App.Order.mine();
+        var state = {
+            status: App.qs('status') || '',
+            page: 1,
+            size: 6
+        };
+
+        document.getElementById('subnav').innerHTML =
+            '<a class="subnav__item" href="member.html">我的中心</a>' +
+            '<a class="subnav__item is-active" href="orders.html">我的订单</a>' +
+            '<a class="subnav__item" href="cart.html">待取清单</a>';
+
+        document.getElementById('totalCount').textContent = ALL.length;
+
+        /* ---------- 状态筛选按钮 ---------- */
+        function renderChips() {
+            document.getElementById('chips').innerHTML = TABS.map(function (t) {
+                var count = t.key === ''
+                    ? ALL.length
+                    : ALL.filter(function (o) { return o.status === t.key; }).length;
+
+                return '<button class="chip' + (state.status === t.key ? ' is-active' : '') +
+                    '" data-status="' + t.key + '">' + t.name +
+                    ' <span style="opacity:.65;margin-left:3px">' + count + '</span></button>';
+            }).join('');
+        }
+
+        /* ---------- 列表 ---------- */
+        function render() {
+            var list = state.status
+                ? ALL.filter(function (o) { return o.status === state.status; })
+                : ALL;
+
+            var pages = Math.max(1, Math.ceil(list.length / state.size));
+            if (state.page > pages) state.page = pages;
+
+            var start = (state.page - 1) * state.size;
+            var pageItems = list.slice(start, start + state.size);
+
+            var box = document.getElementById('orderList');
+
+            if (!pageItems.length) {
+                box.innerHTML = App.UI.empty(
+                    state.status ? '这个状态下没有订单' : '还没有订单',
+                    '换个状态看看，或者去服务大厅下一个单',
+                    '<a class="btn btn--primary btn--sm" href="services.html" style="margin-top:16px">去服务大厅</a>'
+                );
+                document.getElementById('pagerBox').innerHTML = '';
+            } else {
+                box.innerHTML = pageItems.map(App.UI.orderRow).join('');
+                document.getElementById('pagerBox').innerHTML = App.UI.pager(state.page, pages);
+                bindPager();
+            }
+
+            document.getElementById('resultInfo').textContent =
+                '共 ' + list.length + ' 笔 · 第 ' + state.page + '/' + pages + ' 页';
+        }
+
+        function bindPager() {
+            document.getElementById('pagerBox').querySelectorAll('.pager__btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var p = Number(btn.dataset.page);
+                    if (!p || btn.disabled) return;
+                    state.page = p;
+                    render();
+                    window.scrollTo({ top: 120, behavior: 'smooth' });
+                });
+            });
+        }
+
+        /* ---------- 事件 ---------- */
+        document.getElementById('chips').addEventListener('click', function (e) {
+            var chip = e.target.closest('.chip');
+            if (!chip) return;
+            state.status = chip.dataset.status;
+            state.page = 1;
+            renderChips();
+            render();
+        });
+
+        renderChips();
+        render();
+    })();
+</script>
+
+</body>
+</html>
