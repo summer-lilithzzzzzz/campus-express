@@ -44,8 +44,8 @@ window.SITE_CONFIG = {
         school: '计算机与信息工程学院',
         major: '软件工程',
         className: '计科 2403',
-        author: '张三',
-        studentId: '2024123456',
+        author: '杜雨晨',
+        studentId: '2024003333',
         teacher: '王老师',
         year: 2026
     }
