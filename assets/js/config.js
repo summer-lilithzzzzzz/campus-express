@@ -19,7 +19,7 @@ window.SITE_CONFIG = {
        代码里也就不留任何写死的域名，打包发给别人、挂到别的服务器都不用再改。
        本地双击打开时没有域名，关于页那一行会自动隐藏，不会显示文件路径。
        以后买到自己的域名，把地址填在这里就固定显示它（例如 https://www.example.cn/）。 */
-    siteUrl: 'https://summer-lilithzzzzzz.github.io/campus-pickup/',
+    siteUrl: 'https://summer-lilithzzzzzz.github.io/',
 
     /* 是否在公开页面显示"运营后台"入口
        false：首页按钮、页脚、登录页演示账号里都不出现后台相关字样，
