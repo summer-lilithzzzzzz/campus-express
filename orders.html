@@ -3,163 +3,265 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>我的订单 · 校园快递代取</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2312693f'/%3E%3Cpath d='M12 5l6 3.2v7.6L12 19l-6-3.2V8.2L12 5z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="assets/css/style.css">
+    <title>订单 · 校园快递代取</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230e5a38'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
-
 <div id="app-nav"></div>
 
 <main>
-    <div class="container page-head">
-        <nav class="crumb" aria-label="面包屑">
-            <a href="index.html">首页</a>
-            <span class="crumb__sep">/</span>
-            <a href="member.html">我的中心</a>
-            <span class="crumb__sep">/</span>
-            <span class="crumb__current">我的订单</span>
-        </nav>
-
-        <h1 class="page-head__title">我的订单</h1>
-        <p class="page-head__desc">
-            共 <b id="totalCount">—</b> 笔订单。点任意一笔可以查看代取进度与取件码。
-        </p>
-
-        <div class="subnav" id="subnav"></div>
+    <div class="container">
+        <div class="page-head">
+            <div class="breadcrumb">
+                <a href="index.html">首页</a><span>/</span><span id="crumbNow">我的订单</span>
+            </div>
+            <h1 id="pageTitle">我的订单</h1>
+            <p id="pageDesc">查看每一笔代取订单的状态、取件码与费用明细。</p>
+        </div>
     </div>
 
-    <section class="section--tight">
+    <section class="section--tight" style="padding-top:18px">
         <div class="container">
-
             <!-- 状态筛选 -->
-            <div class="filter-bar" style="gap:8px">
-                <div class="row" style="gap:8px;flex-wrap:wrap" id="chips"></div>
-                <span class="spacer"></span>
-                <span class="text-sm text-muted" id="resultInfo"></span>
+            <div class="row row--between row--wrap" style="margin-bottom:16px;gap:12px">
+                <div class="chips" id="statusChips"></div>
+                <span class="small muted" id="summaryText"></span>
             </div>
 
-            <div class="card" style="overflow:hidden">
-                <div id="orderList"></div>
+            <!-- 组合筛选 -->
+            <div class="toolbar" id="filterBar">
+                <div class="field field--grow">
+                    <label class="field__label" for="fKeyword">关键词</label>
+                    <input class="input" id="fKeyword" placeholder="订单号 / 取件码 / 收货人姓名 / 手机号">
+                </div>
+                <div class="field" style="min-width:150px">
+                    <label class="field__label" for="fPay">支付状态</label>
+                    <select class="select" id="fPay">
+                        <option value="">全部支付状态</option>
+                        <option value="UNPAID">待支付</option>
+                        <option value="PAID">已支付</option>
+                        <option value="REFUNDED">已退款</option>
+                    </select>
+                </div>
+                <div class="field" style="min-width:150px">
+                    <label class="field__label" for="fStart">下单日期起</label>
+                    <input class="input" id="fStart" type="date">
+                </div>
+                <div class="field" style="min-width:150px">
+                    <label class="field__label" for="fEnd">下单日期止</label>
+                    <input class="input" id="fEnd" type="date">
+                </div>
+                <div class="row" style="gap:8px">
+                    <button class="btn btn--primary" id="btnSearch" type="button">查询</button>
+                    <button class="btn btn--ghost" id="btnReset" type="button">重置</button>
+                </div>
             </div>
 
-            <div id="pagerBox"></div>
-
+            <div class="panel" style="overflow:hidden">
+                <div id="orderList"><div class="loading-line"><span class="spinner"></span>加载订单…</div></div>
+            </div>
+            <div class="pager" id="pagerBox"></div>
         </div>
     </section>
 </main>
 
 <div id="app-footer"></div>
 
-<script src="assets/js/data.js"></script>
-<script src="assets/js/config.js"></script>
+<script src="assets/js/api.js"></script>
 <script src="assets/js/app.js"></script>
 <script>
-    /* ==========================================================================
-       我的订单
-       --------------------------------------------------------------------------
-       和"服务大厅"一样，筛选与分页都在前端完成，因为一个学生最多几十单。
-       真实系统里是 GET /api/orders?status=X&page=1&size=10，
-       服务端用 COUNT + LIMIT OFFSET 分页，并强制把 customerId 改成登录人自己。
-       ========================================================================== */
-    (function () {
-        App.Layout.mount('member');
+(function () {
+    var ALL_ROLES = ['CUSTOMER', 'ADMIN', 'SUPER_ADMIN'];
+    if (!App.guard(ALL_ROLES)) return;
 
-        if (!App.Auth.requireLogin()) return;
+    var isAdmin = API.isAdmin();
+    App.mount('orders');
 
-        var TABS = [
-            { key: '', name: '全部' },
-            { key: 'PENDING_PAY', name: '待支付' },
-            { key: 'PENDING_SHIP', name: '待接单' },
-            { key: 'SHIPPED', name: '代取中' },
-            { key: 'FINISHED', name: '已完成' },
-            { key: 'CANCELLED', name: '已取消' }
-        ];
+    var $ = function (id) { return document.getElementById(id); };
+    var p0 = App.params();
 
-        var ALL = App.Order.mine();
-        var state = {
-            status: App.qs('status') || '',
-            page: 1,
-            size: 6
-        };
+    var TABS = [
+        { key: '', name: '全部' },
+        { key: 'PENDING_PAY', name: '待支付' },
+        { key: 'PENDING_SHIP', name: '待接单' },
+        { key: 'SHIPPED', name: '代取中' },
+        { key: 'FINISHED', name: '已完成' },
+        { key: 'CANCELLED', name: '已取消' }
+    ];
 
-        document.getElementById('subnav').innerHTML =
-            '<a class="subnav__item" href="member.html">我的中心</a>' +
-            '<a class="subnav__item is-active" href="orders.html">我的订单</a>' +
-            '<a class="subnav__item" href="cart.html">待取清单</a>';
+    var state = {
+        status: p0.get('status') || '',
+        keyword: p0.get('keyword') || '',
+        payStatus: p0.get('payStatus') || '',
+        startDate: '',
+        endDate: '',
+        page: 1,
+        size: 8
+    };
 
-        document.getElementById('totalCount').textContent = ALL.length;
+    if (isAdmin) {
+        $('pageTitle').textContent = '订单管理';
+        $('crumbNow').textContent = '订单管理';
+        $('pageDesc').textContent = '按订单编号、收货人 / 顾客姓名或手机号、下单时间、支付状态与订单状态筛选全部订单，并处理接单、送达与取消。';
+        document.title = '订单管理 · 校园快递代取';
+    } else {
+        $('pageDesc').textContent = '仅显示本人的订单。查看每一笔代取订单的状态、取件码与费用明细，点任意一笔查看完整进度。';
+    }
 
-        /* ---------- 状态筛选按钮 ---------- */
-        function renderChips() {
-            document.getElementById('chips').innerHTML = TABS.map(function (t) {
-                var count = t.key === ''
-                    ? ALL.length
-                    : ALL.filter(function (o) { return o.status === t.key; }).length;
+    /* 回填 URL 带入的条件 */
+    $('fKeyword').value = state.keyword;
+    $('fPay').value = state.payStatus;
 
-                return '<button class="chip' + (state.status === t.key ? ' is-active' : '') +
-                    '" data-status="' + t.key + '">' + t.name +
-                    ' <span style="opacity:.65;margin-left:3px">' + count + '</span></button>';
-            }).join('');
+    function renderChips() {
+        $('statusChips').innerHTML = TABS.map(function (t) {
+            return '<button type="button" class="chip' + (state.status === t.key ? ' is-active' : '') +
+                '" data-status="' + t.key + '">' + t.name + '</button>';
+        }).join('');
+    }
+
+    function actionsFor(o) {
+        var list = [];
+        if (!isAdmin) {
+            if (o.status === 'PENDING_PAY') list.push({ act: 'pay', text: '立即支付', cls: 'btn--primary' });
+            if (o.status === 'SHIPPED') list.push({ act: 'finish', text: '确认收货', cls: 'btn--primary' });
+            if (o.status === 'PENDING_PAY' || o.status === 'PENDING_SHIP') list.push({ act: 'cancel', text: '取消订单', cls: 'btn--danger' });
+        } else {
+            if (o.status === 'PENDING_SHIP') list.push({ act: 'ship', text: '接单代取', cls: 'btn--accent' });
+            if (o.status === 'SHIPPED') list.push({ act: 'finish', text: '确认送达', cls: 'btn--primary' });
+            if (o.status === 'PENDING_PAY' || o.status === 'PENDING_SHIP') list.push({ act: 'cancel', text: '取消订单', cls: 'btn--danger' });
         }
+        return list;
+    }
 
-        /* ---------- 列表 ---------- */
-        function render() {
-            var list = state.status
-                ? ALL.filter(function (o) { return o.status === state.status; })
-                : ALL;
+    function rowHtml(o) {
+        var acts = actionsFor(o);
+        var who = isAdmin
+            ? '<span>顾客 <b>' + App.esc(o.custName || '—') + '</b>' + (o.custPhone ? '（' + App.esc(o.custPhone) + '）' : '') + '</span>'
+            : '<span>收货人 ' + App.esc(o.receiverName || '—') + ' ' + App.esc(o.receiverPhone || '') + '</span>';
+        return '<div class="order-row" data-id="' + o.id + '" style="cursor:pointer">' +
+            '<div class="order-row__top">' +
+            App.statusBadge(o.status) +
+            (o.status === 'PENDING_PAY' && o.payStatus === 'UNPAID' ? '' : App.payBadge(o.payStatus)) +
+            '<span class="order-row__no">' + App.esc(o.orderNo) + '</span>' +
+            '<span class="spacer"></span>' +
+            '<span class="small muted">' + App.dt(o.createTime) + '</span>' +
+            '</div>' +
+            '<div class="order-row__main">' +
+            '<div>' +
+            '<div class="order-row__name">' + App.esc(o.firstProductName || '代取服务') +
+            (o.itemCount > 1 ? ' 等 ' + o.itemCount + ' 项' : '') + '</div>' +
+            '<div class="order-row__meta">' + who +
+            ' · 取件码 <span class="mono">' + App.esc(o.pickupCode || '—') + '</span>' +
+            ' · ' + App.esc(o.stationName || '—') + '</div>' +
+            '</div>' +
+            '<div class="order-row__amount"><strong>' + App.money(o.totalAmount) + '</strong></div>' +
+            '</div>' +
+            '<div class="row row--wrap" style="margin-top:12px;justify-content:flex-end">' +
+            acts.map(function (a) {
+                return '<button type="button" class="btn ' + a.cls + ' btn--sm" data-act="' + a.act + '" data-id="' + o.id + '">' + a.text + '</button>';
+            }).join('') +
+            '<a class="btn btn--ghost btn--sm" href="order-detail.html?id=' + o.id + '">查看详情</a>' +
+            '</div>' +
+            '</div>';
+    }
 
-            var pages = Math.max(1, Math.ceil(list.length / state.size));
-            if (state.page > pages) state.page = pages;
+    function load() {
+        var qs = [];
+        function add(k, v) { if (v !== '' && v !== null && v !== undefined) qs.push(k + '=' + encodeURIComponent(v)); }
+        add('status', state.status);
+        add('keyword', state.keyword.trim());
+        add('payStatus', state.payStatus);
+        add('startDate', state.startDate);
+        add('endDate', state.endDate);
+        add('page', state.page);
+        add('size', state.size);
 
-            var start = (state.page - 1) * state.size;
-            var pageItems = list.slice(start, start + state.size);
-
-            var box = document.getElementById('orderList');
-
-            if (!pageItems.length) {
-                box.innerHTML = App.UI.empty(
-                    state.status ? '这个状态下没有订单' : '还没有订单',
-                    '换个状态看看，或者去服务大厅下一个单',
-                    '<a class="btn btn--primary btn--sm" href="services.html" style="margin-top:16px">去服务大厅</a>'
-                );
-                document.getElementById('pagerBox').innerHTML = '';
-            } else {
-                box.innerHTML = pageItems.map(App.UI.orderRow).join('');
-                document.getElementById('pagerBox').innerHTML = App.UI.pager(state.page, pages);
-                bindPager();
+        $('orderList').innerHTML = '<div class="loading-line"><span class="spinner"></span>加载订单…</div>';
+        API.get('/api/orders?' + qs.join('&')).then(function (d) {
+            var list = (d && d.list) || [];
+            if (!list.length) {
+                $('orderList').innerHTML = App.empty('没有符合条件的订单',
+                    isAdmin ? '换个关键词或清空筛选条件再试' : '换个状态看看，或者去服务大厅下一单', 'receipt');
+                $('pagerBox').innerHTML = '';
+                $('summaryText').textContent = '共 0 笔';
+                return;
             }
-
-            document.getElementById('resultInfo').textContent =
-                '共 ' + list.length + ' 笔 · 第 ' + state.page + '/' + pages + ' 页';
-        }
-
-        function bindPager() {
-            document.getElementById('pagerBox').querySelectorAll('.pager__btn').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    var p = Number(btn.dataset.page);
-                    if (!p || btn.disabled) return;
-                    state.page = p;
-                    render();
-                    window.scrollTo({ top: 120, behavior: 'smooth' });
-                });
-            });
-        }
-
-        /* ---------- 事件 ---------- */
-        document.getElementById('chips').addEventListener('click', function (e) {
-            var chip = e.target.closest('.chip');
-            if (!chip) return;
-            state.status = chip.dataset.status;
-            state.page = 1;
-            renderChips();
-            render();
+            $('orderList').innerHTML = list.map(rowHtml).join('');
+            App.pager($('pagerBox'), d, function (p) { state.page = p; load(); window.scrollTo({ top: 120, behavior: 'smooth' }); });
+            $('summaryText').textContent = '共 ' + d.total + ' 笔订单';
+        }).catch(function (e) {
+            $('orderList').innerHTML = App.empty('订单加载失败', e.message, 'alert');
+            $('pagerBox').innerHTML = '';
         });
+    }
 
+    function doAct(act, id, btn) {
+        var done = function () {
+            App.toast({ pay: '支付成功，订单进入待接单队列', ship: '已接单，开始代取', finish: isAdmin ? '已确认送达' : '已确认收货，订单完成', cancel: '订单已取消，库存已回补' }[act] || '操作成功', 'ok');
+            load();
+        };
+        var fire = function () {
+            btn.disabled = true;
+            API.post('/api/orders/' + id + '/' + act).then(done).catch(function (e) {
+                App.toast(e.message, 'err');
+                btn.disabled = false;
+            });
+        };
+        if (act === 'cancel') {
+            App.confirm('确定要取消这笔订单吗？取消后库存会回补，已支付的款项将标记退款。', '取消订单', true).then(function (ok) {
+                if (ok) fire();
+            });
+        } else {
+            fire();
+        }
+    }
+
+    /* 状态 chips */
+    $('statusChips').addEventListener('click', function (e) {
+        var chip = e.target.closest('.chip');
+        if (!chip) return;
+        state.status = chip.getAttribute('data-status');
+        state.page = 1;
         renderChips();
-        render();
-    })();
-</script>
+        load();
+    });
 
+    /* 查询 / 重置 */
+    $('btnSearch').addEventListener('click', function () {
+        state.keyword = $('fKeyword').value;
+        state.payStatus = $('fPay').value;
+        state.startDate = $('fStart').value;
+        state.endDate = $('fEnd').value;
+        state.page = 1;
+        load();
+    });
+    $('btnReset').addEventListener('click', function () {
+        $('fKeyword').value = ''; $('fPay').value = ''; $('fStart').value = ''; $('fEnd').value = '';
+        state.keyword = ''; state.payStatus = ''; state.startDate = ''; state.endDate = ''; state.page = 1;
+        load();
+    });
+    $('fKeyword').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); $('btnSearch').click(); }
+    });
+
+    /* 列表点击：按钮走操作，其他位置进详情 */
+    $('orderList').addEventListener('click', function (e) {
+        var actBtn = e.target.closest('[data-act]');
+        if (actBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            doAct(actBtn.getAttribute('data-act'), actBtn.getAttribute('data-id'), actBtn);
+            return;
+        }
+        if (e.target.closest('a')) return;
+        var row = e.target.closest('.order-row');
+        if (row) location.href = 'order-detail.html?id=' + row.getAttribute('data-id');
+    });
+
+    renderChips();
+    load();
+})();
+</script>
 </body>
 </html>

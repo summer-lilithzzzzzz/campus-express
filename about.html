@@ -3,261 +3,198 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>关于我们 · 校园快递代取</title>
-    <meta name="description" content="校园快递代取平台的服务范围、保障承诺与常见问题。">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2312693f'/%3E%3Cpath d='M12 5l6 3.2v7.6L12 19l-6-3.2V8.2L12 5z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="assets/css/style.css">
+    <title>关于与收费说明 · 校园快递代取</title>
+    <meta name="description" content="校园快递代取平台的服务范围、收费说明、上楼费规则与常见问题。">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230e5a38'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
-
 <div id="app-nav"></div>
 
 <main>
-    <div class="container page-head">
-        <nav class="crumb" aria-label="面包屑">
-            <a href="index.html">首页</a>
-            <span class="crumb__sep">/</span>
-            <span class="crumb__current">关于我们</span>
-        </nav>
-
-        <h1 class="page-head__title">关于我们</h1>
-        <p class="page-head__desc">
-            我们把"去驿站取快递"变成一件可以交给别人做的事：
-            你把取件码和地址填进来，顺路去驿站的代取同学帮你带回来。
-        </p>
-
-        <div class="subnav" id="subnav"></div>
+    <div class="container">
+        <div class="page-head">
+            <div class="breadcrumb">
+                <a href="index.html">首页</a><span>/</span><span>关于与收费</span>
+            </div>
+            <h1>关于我们</h1>
+            <p>把“去驿站取快递”变成一件可以交给别人做的事：你填好取件码和地址，顺路的代取同学帮你带回宿舍。</p>
+            <div class="chips mt-3">
+                <a class="chip" href="#intro">平台介绍</a>
+                <a class="chip" href="#price">收费价目表</a>
+                <a class="chip" href="#upstairs">上楼费说明</a>
+                <a class="chip" href="#promise">服务保障</a>
+                <a class="chip" href="#faq">常见问题</a>
+                <a class="chip" href="#contact">联系我们</a>
+            </div>
+        </div>
     </div>
 
-    <section class="section--tight">
-        <div class="container stack" style="gap:24px">
+    <section class="section--tight" style="padding-top:18px">
+        <div class="container" style="display:flex;flex-direction:column;gap:24px">
 
-            <!-- 背景 -->
-            <div class="card card--pad">
-                <span class="eyebrow">我们解决的麻烦</span>
-                <h2 style="font-size:22px;margin-top:12px;letter-spacing:-.02em">
-                    取一趟快递，来回要小半小时
-                </h2>
+            <!-- 平台介绍 -->
+            <div class="card card--pad" id="intro">
+                <span class="eyebrow"><span class="dot"></span>我们解决的麻烦</span>
+                <h2 style="margin-top:12px">取一趟快递，来回要小半小时</h2>
                 <p style="margin-top:14px;color:var(--ink-2);line-height:1.9">
-                    学校的快递点就那么几个，宿舍却分在东区西区南区北区。
-                    走过去来回一公里多，碰上取件高峰还要排队十几分钟。
+                    学校的快递点就那么几个，宿舍却分在东区、西区、南区。走过去来回一公里多，碰上取件高峰还要排队十几分钟。
                     当天的课一多，只能等晚上再去，而晚上恰好是人最多的时候。
                 </p>
                 <p style="margin-top:12px;color:var(--ink-2);line-height:1.9">
-                    做法其实很简单：要取件的人下个单，顺路的同学接了，
-                    按件收一两块钱。接单的人本来就要去驿站，多带一件不费什么事；
-                    下单的人省下半小时，这点钱基本上就是买杯奶茶的零头。
+                    做法其实很简单：要取件的人在线下个单，顺路的同学接单代取，按件收一两块钱到十块钱不等。
+                    接单的人本来就要去驿站，多带一件不费什么事；下单的人省下半小时，这点钱基本就是一杯奶茶的零头。
                 </p>
-
-                <div class="grid grid--3" style="gap:16px;margin-top:26px">
+                <div class="grid grid--3 mt-4">
                     <div style="padding:18px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
                         <div style="font-size:26px;font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums">1.2 km</div>
-                        <div class="text-sm text-muted" style="margin-top:4px">平均取件往返距离</div>
+                        <div class="small muted" style="margin-top:4px">平均取件往返距离</div>
                     </div>
                     <div style="padding:18px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
                         <div style="font-size:26px;font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums">35 min</div>
-                        <div class="text-sm text-muted" style="margin-top:4px">含排队的一次取件耗时</div>
+                        <div class="small muted" style="margin-top:4px">含排队的一次取件耗时</div>
                     </div>
                     <div style="padding:18px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
                         <div style="font-size:26px;font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums">¥1 起</div>
-                        <div class="text-sm text-muted" style="margin-top:4px">小件代取的起步价</div>
+                        <div class="small muted" style="margin-top:4px">小件代取的起步价</div>
                     </div>
                 </div>
             </div>
 
-            <!-- 服务范围 -->
-            <div class="card card--pad" id="policy">
-                <span class="eyebrow">服务范围</span>
-                <h2 style="font-size:22px;margin-top:12px;letter-spacing:-.02em">能帮你取什么</h2>
-
-                <div class="grid grid--2" style="gap:16px;margin-top:22px">
-                    <div style="padding:20px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
-                        <div class="row" style="justify-content:space-between">
-                            <b style="font-size:15px">小件代取</b>
-                            <span class="badge badge--brand">¥1 – ¥1.5</span>
-                        </div>
-                        <p class="text-sm" style="margin-top:10px;color:var(--ink-2);line-height:1.85">
-                            巴掌大小：手机壳、文件、饰品、发圈、单本书、T 恤。
-                            校内驿站 ¥1，校外驿站 ¥1.5。
-                        </p>
+            <!-- 收费价目表 -->
+            <div class="card card--pad" id="price">
+                <div class="row row--between row--wrap" style="gap:12px">
+                    <div>
+                        <span class="eyebrow"><span class="dot"></span>收费说明</span>
+                        <h2 style="margin-top:12px">服务价目表</h2>
                     </div>
-
-                    <div style="padding:20px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
-                        <div class="row" style="justify-content:space-between">
-                            <b style="font-size:15px">中件代取</b>
-                            <span class="badge badge--brand">¥2 – ¥3</span>
-                        </div>
-                        <p class="text-sm" style="margin-top:10px;color:var(--ink-2);line-height:1.85">
-                            鞋盒大小：鞋子、沐浴露、零食礼盒、秋冬衣物。
-                            一只手能抱住的，基本都算中件。
-                        </p>
-                    </div>
-
-                    <div style="padding:20px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
-                        <div class="row" style="justify-content:space-between">
-                            <b style="font-size:15px">大件代取</b>
-                            <span class="badge badge--brand">¥4 – ¥6</span>
-                        </div>
-                        <p class="text-sm" style="margin-top:10px;color:var(--ink-2);line-height:1.85">
-                            较重或体积大：牛奶、洗衣液、一箱纸巾、箱装水果、厚棉服。
-                            一人搬吃力，按两人协作计价。
-                        </p>
-                    </div>
-
-                    <div style="padding:20px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
-                        <div class="row" style="justify-content:space-between">
-                            <b style="font-size:15px">超大件代取</b>
-                            <span class="badge badge--brand">¥8 – ¥12</span>
-                        </div>
-                        <p class="text-sm" style="margin-top:10px;color:var(--ink-2);line-height:1.85">
-                            重且体积大：被子、行李箱、床垫、椅子、全身镜。
-                            开学季寄行李、换季搬东西用得最多。
-                        </p>
-                    </div>
+                    <span class="badge badge--brand">价格实时取自数据库在售服务</span>
                 </div>
 
-                <!-- 加购项：送货上楼 / 加急 / 保价，不单独售卖 -->
-                <div style="margin-top:18px;padding:18px 20px;background:var(--surface-2);
-                            border:1px dashed var(--line);border-radius:12px">
-                    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
-                        <b style="font-size:15px">送货上楼（加购）</b>
-                        <span class="text-sm text-muted">默认只送到宿舍楼下并拍照通知，不额外收费</span>
+                <div class="table-wrap mt-4" id="priceTable">
+                    <div class="loading-line"><span class="spinner"></span>加载价目表…</div>
+                </div>
+
+                <div class="mt-4" style="padding:18px 20px;background:var(--surface-2);border:1px dashed var(--line);border-radius:12px">
+                    <div class="row row--between row--wrap" style="gap:8px">
+                        <b style="font-size:15px">可选加购项</b>
+                        <span class="small muted">加购项不单独售卖，需与一项代取服务一起提交</span>
                     </div>
-                    <p class="text-sm" style="margin-top:10px;color:var(--ink-2);line-height:1.85">
-                        需要送到宿舍门口的，在结算页勾选并选楼层，按
-                        <b>（楼层 − 1）× 每层单价</b> 计价，每层单价看这一单的件量：
-                        <b>少量 ¥0.5/层</b>（1~2 个当量）、<b>中量 ¥1/层</b>（3~6）、
-                        <b>大量 ¥1.5/层</b>（7 以上）。小件算 1 个当量、中件 2 个、大件 5 个，
-                        所以 1 件大件送 6 层正好 ¥5，和原来的一口价持平；3 件小件送 3 层则是 ¥2。
-                        超大件单人搬不动，不提供上楼，需本人到楼下取。
-                        结算页会把这一单的<b>每一项当量、落在哪一档、乘几层</b>直接列出来，
-                        自己就能验算，不用打电话问。
-                        另可选<b>加急 3 小时达 +¥3</b>、<b>保价 +¥2 / +¥5</b>。
-                    </p>
+                    <div class="chips mt-2" id="addonChips">
+                        <span class="small muted">加载中…</span>
+                    </div>
                 </div>
             </div>
 
-            <!-- 保障 -->
-            <div class="card card--pad">
-                <span class="eyebrow">我们的承诺</span>
-                <h2 style="font-size:22px;margin-top:12px;letter-spacing:-.02em">几件你可能担心的事</h2>
+            <!-- 上楼费说明 -->
+            <div class="card card--pad" id="upstairs">
+                <span class="eyebrow"><span class="dot"></span>送货上楼</span>
+                <h2 style="margin-top:12px">上楼费怎么算</h2>
+                <p style="margin-top:14px;color:var(--ink-2);line-height:1.9">
+                    默认只送到宿舍楼下并通知取件，不额外收费。需要送到宿舍门口的，在结算页选择楼层，按
+                    <b>（楼层 − 1）× 每层单价</b> 计价；每层单价由这一单的“当量”决定：
+                    小件算 1 个当量、中件 2 个、大件 5 个，超大件单人搬不动，不提供上楼服务。
+                </p>
 
-                <div class="stack" style="gap:18px;margin-top:22px">
-                    <div class="row" style="gap:14px;align-items:flex-start">
-                        <span class="badge badge--brand" style="flex:0 0 auto">01</span>
-                        <div>
-                            <b style="font-size:15px">接单人实名认证</b>
-                            <p class="text-sm" style="margin-top:6px;color:var(--ink-2);line-height:1.85">
-                                代取同学都经过学号与手机号核验，接单记录可追溯。
-                                出现纠纷时，平台能定位到具体是哪一单、哪个人。
-                            </p>
-                        </div>
+                <div class="grid grid--3 mt-4">
+                    <div style="padding:18px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
+                        <span class="badge badge--brand">少量 · 1~2 个当量</span>
+                        <div style="font-size:26px;font-weight:800;color:var(--brand);margin-top:10px;font-variant-numeric:tabular-nums">¥0.5 <small style="font-size:13px;font-weight:600;color:var(--muted)">/ 层</small></div>
+                        <div class="small muted">例如 1 件大件送到 6 楼：5 × 0.5 = ¥2.50</div>
                     </div>
-
-                    <div class="row" style="gap:14px;align-items:flex-start">
-                        <span class="badge badge--brand" style="flex:0 0 auto">02</span>
-                        <div>
-                            <b style="font-size:15px">先取件，后付款</b>
-                            <p class="text-sm" style="margin-top:6px;color:var(--ink-2);line-height:1.85">
-                                下单不扣钱，代取同学到驿站取到件、拍照上传后订单才进入待支付。
-                                没取到就不收钱，超时未接单自动退款。
-                            </p>
-                        </div>
+                    <div style="padding:18px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
+                        <span class="badge badge--accent">中量 · 3~6 个当量</span>
+                        <div style="font-size:26px;font-weight:800;color:var(--brand);margin-top:10px;font-variant-numeric:tabular-nums">¥1.0 <small style="font-size:13px;font-weight:600;color:var(--muted)">/ 层</small></div>
+                        <div class="small muted">例如 3 件小件送到 3 楼：3 × 1.0 = ¥3.00</div>
                     </div>
-
-                    <div class="row" style="gap:14px;align-items:flex-start">
-                        <span class="badge badge--brand" style="flex:0 0 auto">03</span>
-                        <div>
-                            <b style="font-size:15px">保价与赔付</b>
-                            <p class="text-sm" style="margin-top:6px;color:var(--ink-2);line-height:1.85">
-                                勾选保价后，包裹丢失或损坏按保额上限赔付，
-                                500 元档与 2000 元档两档可选，赔付在 48 小时内处理。
-                            </p>
-                        </div>
+                    <div style="padding:18px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
+                        <span class="badge badge--line">大量 · 7 个当量以上</span>
+                        <div style="font-size:26px;font-weight:800;color:var(--brand);margin-top:10px;font-variant-numeric:tabular-nums">¥1.5 <small style="font-size:13px;font-weight:600;color:var(--muted)">/ 层</small></div>
+                        <div class="small muted">例如 2 件大件送到 4 楼：10 × 1.5 = ¥15.00</div>
                     </div>
+                </div>
+                <p class="tiny muted mt-3" style="line-height:1.8">
+                    结算页会在选择楼层后实时调用试算接口，把“这一单落在哪一档、乘几层、多少钱”直接显示出来；最终下单金额与试算结果一致，上楼费在订单明细中单独列一行。
+                </p>
+            </div>
 
-                    <div class="row" style="gap:14px;align-items:flex-start">
-                        <span class="badge badge--brand" style="flex:0 0 auto">04</span>
-                        <div>
-                            <b style="font-size:15px">取件码不留存</b>
-                            <p class="text-sm" style="margin-top:6px;color:var(--ink-2);line-height:1.85">
-                                取件码只在订单进行中使用，订单完成后即脱敏。
-                                代取同学看不到你的其他订单，也看不到你的账号信息。
-                            </p>
-                        </div>
+            <!-- 服务保障 -->
+            <div class="card card--pad" id="promise">
+                <span class="eyebrow"><span class="dot"></span>我们的承诺</span>
+                <h2 style="margin-top:12px">几件你可能关心的事</h2>
+                <div class="grid grid--2 mt-4">
+                    <div style="padding:20px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
+                        <div class="row" style="justify-content:space-between"><b style="font-size:15px">库存实时扣减，绝不多卖</b><span class="badge badge--brand">01</span></div>
+                        <p class="small" style="margin-top:10px;color:var(--ink-2);line-height:1.85">下单时在数据库事务里锁定库存行并扣减，库存为 0 时前台显示“已售罄”并禁止下单；取消订单自动回补库存。</p>
+                    </div>
+                    <div style="padding:20px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
+                        <div class="row" style="justify-content:space-between"><b style="font-size:15px">未接单前随时可取消</b><span class="badge badge--brand">02</span></div>
+                        <p class="small" style="margin-top:10px;color:var(--ink-2);line-height:1.85">待支付、待接单状态下可以取消订单并回补库存，已付款项标记为“已退款”；进入代取中后不可取消。</p>
+                    </div>
+                    <div style="padding:20px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
+                        <div class="row" style="justify-content:space-between"><b style="font-size:15px">账号与密码安全</b><span class="badge badge--brand">03</span></div>
+                        <p class="small" style="margin-top:10px;color:var(--ink-2);line-height:1.85">密码使用 BCrypt 加密后存储，任何接口都不返回密文；连续输错 5 次口令账号锁定 30 分钟，管理员可重置口令解锁。</p>
+                    </div>
+                    <div style="padding:20px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
+                        <div class="row" style="justify-content:space-between"><b style="font-size:15px">进度全程可追溯</b><span class="badge badge--brand">04</span></div>
+                        <p class="small" style="margin-top:10px;color:var(--ink-2);line-height:1.85">每笔订单都记录下单、支付、接单、送达、取消各节点时间与支付流水，顾客与管理员看到的是同一份数据。</p>
                     </div>
                 </div>
             </div>
 
             <!-- 常见问题 -->
-            <div class="card card--pad">
-                <span class="eyebrow">常见问题</span>
-                <h2 style="font-size:22px;margin-top:12px;letter-spacing:-.02em">常见问题</h2>
-
-                <div class="stack" style="gap:0;margin-top:18px">
+            <div class="card card--pad" id="faq">
+                <span class="eyebrow"><span class="dot"></span>常见问题</span>
+                <h2 style="margin-top:12px">下单前可能想问的</h2>
+                <div class="mt-2">
                     <div style="padding:16px 0;border-bottom:1px solid var(--line)">
-                        <b style="font-size:14.5px">下单后多久能取到？</b>
-                        <p class="text-sm" style="margin-top:8px;color:var(--ink-2);line-height:1.85">
-                            集中配送时间是<b>周一至周五 16:00 – 19:00</b>，周末时间不固定，
-                            会在订单里提前沟通。需要更快就勾选加急（3 小时内送达）。
-                            驿站 21:30 关门，当天没取到的会在关门前进站取件。
-                        </p>
+                        <b style="font-size:14.5px">怎么下单？</b>
+                        <p class="small" style="margin-top:8px;color:var(--ink-2);line-height:1.85">在服务大厅选一项代取服务，可直接“立即下单”，也可加入购物车后合并结算；确认页填写收货人、手机号、收货地址、取件驿站与取件码，选择是否上楼，提交后生成订单编号。</p>
                     </div>
-
+                    <div style="padding:16px 0;border-bottom:1px solid var(--line)">
+                        <b style="font-size:14.5px">支付是真的扣款吗？</b>
+                        <p class="small" style="margin-top:8px;color:var(--ink-2);line-height:1.85">这是课程设计项目，支付渠道用“模拟支付”实现：点击“立即支付”后订单从待支付变为待接单，并生成真实支付流水记录，不会产生任何真实扣款。</p>
+                    </div>
                     <div style="padding:16px 0;border-bottom:1px solid var(--line)">
                         <b style="font-size:14.5px">可以一次取好几件吗？</b>
-                        <p class="text-sm" style="margin-top:8px;color:var(--ink-2);line-height:1.85">
-                            可以，但按件计价：取 3 个小件就是 3 份小件代取的钱，
-                            不做"多件打包优惠"，因为每一件都要单独排队扫码，工作量没有减少。
-                            同一个取件驿站的多件可以放一张单里一起送；不同驿站要分开下单，路线不一样。
-                        </p>
+                        <p class="small" style="margin-top:8px;color:var(--ink-2);line-height:1.85">可以。按件计价，不做“多件打包优惠”，因为每一件都要单独排队扫码。同一订单里的多件服务可合并提交，分别选择取件驿站；上楼费按整单当量合计后分层计价。</p>
                     </div>
-
-                    <div style="padding:16px 0;border-bottom:1px solid var(--line)">
-                        <b style="font-size:14.5px">包裹丢了或者坏了怎么办？</b>
-                        <p class="text-sm" style="margin-top:8px;color:var(--ink-2);line-height:1.85">
-                            先在订单详情里发起申诉，平台会核对取件照片与驿站记录。
-                            已购买保价的按保额赔付，未保价的按服务费的 3 倍补偿。
-                        </p>
-                    </div>
-
                     <div style="padding:16px 0">
-                        <b style="font-size:14.5px">怎么成为代取员？</b>
-                        <p class="text-sm" style="margin-top:8px;color:var(--ink-2);line-height:1.85">
-                            用校园账号登录后，在个人中心提交学号与空闲时段即可申请。
-                            审核通过后就能在待办列表里接单，顺路赚点零花钱。
-                        </p>
+                        <b style="font-size:14.5px">订单在哪里看进度？</b>
+                        <p class="small" style="margin-top:8px;color:var(--ink-2);line-height:1.85">顾客登录后在“我的订单”查看本人全部订单，点进详情页可以看到提交订单、完成支付、开始代取、送达完成四步进度与取件码；管理员在“订单管理”按订单号、姓名或手机号、支付状态、下单日期筛选全部订单。</p>
                     </div>
                 </div>
             </div>
 
-            <!-- 联系 -->
-            <div class="card card--pad">
-                <span class="eyebrow">联系我们</span>
-                <h2 style="font-size:22px;margin-top:12px;letter-spacing:-.02em">找不到答案？直接找我们</h2>
-
-                <div class="grid grid--2" style="gap:24px;margin-top:20px">
-                    <div class="stack" style="gap:10px">
-                        <div class="summary-row"><span>配送时段</span>
-                            <span class="summary-row__val">周一至周五 16:00 – 19:00</span></div>
-                        <div class="summary-row" data-c="hours"><span>客服在线</span>
-                            <span class="summary-row__val" id="cHours">—</span></div>
-                        <div class="summary-row" data-c="phone"><span>客服电话</span>
-                            <span class="summary-row__val" id="cPhone">—</span></div>
-                        <div class="summary-row" data-c="wechat"><span>客服微信</span>
-                            <span class="summary-row__val" id="cWechat">—</span></div>
-                        <div class="summary-row" data-c="address"><span>线下服务点</span>
-                            <span class="summary-row__val" id="cAddress">—</span></div>
-                        <div class="summary-row" data-c="site"><span>访问地址</span>
-                            <span class="summary-row__val" id="cSite">—</span></div>
+            <!-- 联系我们 + 课程设计信息 -->
+            <div class="card card--pad" id="contact">
+                <span class="eyebrow"><span class="dot"></span>联系我们</span>
+                <h2 style="margin-top:12px">找不到答案？直接找我们</h2>
+                <div class="grid grid--2 mt-4">
+                    <div>
+                        <div class="summary__row"><span>营业时间</span><span>08:00 – 22:00</span></div>
+                        <div class="summary__row"><span>客服电话</span><span id="cPhone">—</span></div>
+                        <div class="summary__row"><span>客服微信</span><span id="cWechat">—</span></div>
+                        <div class="summary__row"><span>线下服务点</span><span id="cAddress">—</span></div>
                     </div>
                     <div>
-                        <p class="text-sm" style="color:var(--ink-2);line-height:1.9">
-                            订单相关的问题，建议先在「我的订单」里点开对应订单，
-                            用订单详情页的「联系客服」发起会话——这样我们能看到你的订单信息，
-                            不用你再描述一遍。
+                        <p class="small" style="color:var(--ink-2);line-height:1.9">
+                            订单相关的问题，建议先在“我的订单”里打开对应订单，记下订单编号再联系我们，这样能更快定位到具体是哪一单。
                         </p>
-                        <a class="btn btn--primary" href="services.html" style="margin-top:16px">去看看有哪些服务</a>
+                        <a class="btn btn--primary mt-3" href="services.html">去看看有哪些服务</a>
+                    </div>
+                </div>
+
+                <div class="mt-5" style="padding:20px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
+                    <div class="row row--between row--wrap" style="gap:8px">
+                        <b style="font-size:15px">课程设计信息</b>
+                        <span class="badge badge--line">数据库原理及应用课程设计</span>
+                    </div>
+                    <div class="grid grid--4 mt-3" style="gap:12px">
+                        <div><div class="tiny muted">选题</div><div class="small" style="font-weight:600">选题 3 · 网上销售系统（校园快递代取）</div></div>
+                        <div><div class="tiny muted">学院 / 专业</div><div class="small" style="font-weight:600" id="cSchool">—</div></div>
+                        <div><div class="tiny muted">班级</div><div class="small" style="font-weight:600" id="cClass">—</div></div>
+                        <div><div class="tiny muted">技术栈</div><div class="small" style="font-weight:600">达梦 DM8 · Spring Boot · MyBatis</div></div>
                     </div>
                 </div>
             </div>
@@ -268,57 +205,54 @@
 
 <div id="app-footer"></div>
 
-<script src="assets/js/data.js"></script>
-<script src="assets/js/config.js"></script>
+<script src="assets/js/api.js"></script>
 <script src="assets/js/app.js"></script>
 <script>
-    (function () {
-        App.Layout.mount('about');
+(function () {
+    App.mount('about');
+    function $(id) { return document.getElementById(id); }
 
-        /* 联系信息统一从 config.js 读，改一处全站生效；
-           某项没填就把整行去掉，不留"——"占位 */
-        (function fillContact() {
-            var cfg = window.SITE_CONFIG || {};
-            var c = cfg.contact || {};
-            var map = {
-                cHours: c.hours,
-                cPhone: c.phone,
-                cWechat: c.wechat,
-                cAddress: c.address
-            };
-            Object.keys(map).forEach(function (id) {
-                var el = document.getElementById(id);
-                var row = el ? el.closest('[data-c]') : null;
-                var val = (map[id] || '').trim();
-                if (!val) {
-                    if (row) row.remove();
-                    return;
-                }
-                el.textContent = val;
-            });
+    /* 联系信息与课程信息来自公共脚本 */
+    $('cPhone').textContent = App.SITE.contact.phone;
+    $('cWechat').textContent = App.SITE.contact.wechat;
+    $('cAddress').textContent = App.SITE.contact.address;
+    $('cSchool').textContent = App.SITE.course.school + ' · ' + App.SITE.course.major;
+    $('cClass').textContent = App.SITE.course.className;
 
-            var siteEl = document.getElementById('cSite');
-            /* 只显示配置里明确写死的地址；没配就整行不显示。
-               不自动取当前域名，是为了不在公开页面上挂出托管方域名。 */
-            var site = (cfg.siteUrl || '').trim();
-            var siteRow = siteEl ? siteEl.closest('[data-c]') : null;
-            if (site && siteEl) {
-                var a = document.createElement('a');
-                a.href = site;
-                a.textContent = site.replace(/^https?:\/\//, '').replace(/\/+$/, '');
-                siteEl.textContent = '';
-                siteEl.appendChild(a);
-            } else if (siteRow) {
-                siteRow.remove();
-            }
-        })();
+    /* 价目表：在售主服务 */
+    API.get('/api/products?status=ON_SALE&page=1&size=50&sort=priceAsc').then(function (d) {
+        var list = (d && d.list) || [];
+        if (!list.length) {
+            $('priceTable').innerHTML = App.empty('暂无在售服务', '请稍后再试', 'tag');
+            return;
+        }
+        $('priceTable').innerHTML = '<table class="table">' +
+            '<thead><tr><th>分类</th><th>服务</th><th>规格说明</th><th class="num">价格</th></tr></thead><tbody>' +
+            list.map(function (p) {
+                return '<tr>' +
+                    '<td><span class="badge badge--brand">' + App.esc(p.categoryName || '代取') + '</span></td>' +
+                    '<td><b>' + App.esc(p.productName) + '</b><span class="sub mono">' + App.esc(p.productCode) + '</span></td>' +
+                    '<td class="small muted">' + App.esc(p.serviceSpec || p.description || '—') + '</td>' +
+                    '<td class="num"><strong style="color:var(--brand)">' + App.money(p.price) + '</strong><span class="sub">/ ' + App.esc(p.unit || '件') + '</span></td>' +
+                    '</tr>';
+            }).join('') + '</tbody></table>';
+    }).catch(function (e) {
+        $('priceTable').innerHTML = App.empty('价目表加载失败', e.message, 'alert');
+    });
 
-        document.getElementById('subnav').innerHTML =
-            '<a class="subnav__item is-active" href="about.html">平台介绍</a>' +
-            '<a class="subnav__item" href="about.html#policy">收费说明</a>' +
-            '<a class="subnav__item" href="services.html">服务大厅</a>';
-    })();
+    /* 加购项 */
+    API.get('/api/products/addons').then(function (list) {
+        var arr = list || [];
+        $('addonChips').innerHTML = arr.length
+            ? arr.map(function (a) {
+                return '<span class="badge badge--accent" style="padding:6px 12px;font-size:12.5px">' + App.esc(a.productName) +
+                    ' ' + App.money(a.price) + '</span>';
+            }).join('')
+            : '<span class="small muted">暂无加购项</span>';
+    }).catch(function () {
+        $('addonChips').innerHTML = '<span class="small muted">加购项信息加载失败</span>';
+    });
+})();
 </script>
-
 </body>
 </html>

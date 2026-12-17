@@ -3,94 +3,122 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>我的中心 · 校园快递代取</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2312693f'/%3E%3Cpath d='M12 5l6 3.2v7.6L12 19l-6-3.2V8.2L12 5z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="assets/css/style.css">
+    <title>个人中心 · 校园快递代取</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230e5a38'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
-
 <div id="app-nav"></div>
 
 <main>
-    <div class="container page-head">
-        <nav class="crumb" aria-label="面包屑">
-            <a href="index.html">首页</a>
-            <span class="crumb__sep">/</span>
-            <span class="crumb__current">我的中心</span>
-        </nav>
-
-        <h1 class="page-head__title" id="greeting">我的中心</h1>
-        <p class="page-head__desc">查看订单进度、待取清单与个人消费记录。</p>
-
-        <div class="subnav" id="subnav"></div>
+    <div class="container">
+        <div class="page-head">
+            <div class="breadcrumb">
+                <a href="index.html">首页</a><span>/</span><span>个人中心</span>
+            </div>
+            <h1 id="greeting">个人中心</h1>
+            <p>查看订单统计、维护本人的姓名 / 联系电话 / 收货地址，并可在验证原密码后修改登录密码。</p>
+        </div>
     </div>
 
-    <section class="section--tight">
-        <div class="container">
-
-            <!-- 管理员登录时显示这一条：他们本来就没有顾客订单，需要说明而不是显示"空" -->
-            <div id="adminTip" style="display:none;margin-bottom:24px">
-                <div class="note note--warn">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         stroke-width="1.8" stroke-linecap="round">
-                        <path d="M12 3l9 17H3L12 3z"/><path d="M12 9v5"/><path d="M12 17v.5"/>
-                    </svg>
-                    <span>当前登录的是管理账号，没有顾客档案，所以这里看不到个人订单。
-                        要看顾客视角，用 <b class="mono">zhangsan</b> 登录即可；
-                        管理功能在下面的「运营后台」。</span>
-                </div>
-            </div>
-
-            <div class="stat-bar" style="margin-bottom:26px" id="statBar"></div>
-
-            <div class="layout-2col">
-
-                <div class="stack" style="gap:24px">
-                    <div class="card" style="overflow:hidden">
-                        <div class="card__head">
-                            <h3 class="card__title">最近订单</h3>
-                            <a class="btn btn--text btn--sm" href="orders.html">查看全部</a>
-                        </div>
-                        <div id="recentList"></div>
+    <section class="section--tight" style="padding-top:16px">
+        <div class="container member-grid">
+            <!-- 左：会员卡 -->
+            <aside>
+                <div class="card member-card">
+                    <div class="member-avatar" id="avatar">—</div>
+                    <div class="member-name" id="memName">—</div>
+                    <div class="member-role"><span class="badge badge--brand" id="memRole">顾客</span></div>
+                    <div class="member-stats">
+                        <div><strong id="msTotal">—</strong><span>累计订单</span></div>
+                        <div><strong id="msDone">—</strong><span>已完成</span></div>
+                        <div><strong id="msOngoing">—</strong><span>进行中</span></div>
+                    </div>
+                    <div style="margin-top:18px;display:flex;flex-direction:column;gap:8px">
+                        <a class="btn btn--ghost btn--sm btn--block" href="cart.html">购物车 <span class="badge badge--accent" id="msCart">0</span></a>
+                        <a class="btn btn--ghost btn--sm btn--block" href="orders.html">我的订单</a>
+                        <a class="btn btn--primary btn--sm btn--block" href="services.html">继续下单</a>
                     </div>
                 </div>
+                <div class="card card--pad mt-3">
+                    <div class="tiny muted">累计消费</div>
+                    <div style="font-size:28px;font-weight:800;color:var(--brand);letter-spacing:-.03em;font-variant-numeric:tabular-nums" id="msAmount">¥0.00</div>
+                    <div class="tiny muted mt-1">不含已取消订单 · 已取消 <span id="msCancel">0</span> 笔</div>
+                </div>
+            </aside>
 
-                <aside class="stack side-sticky" style="gap:20px">
-
-                    <div class="card card--pad">
-                        <h3 class="card__title" style="margin-bottom:14px">账号信息</h3>
-                        <div class="summary-row">
-                            <span>姓名</span><span class="summary-row__val" id="accName">—</span>
-                        </div>
-                        <div class="summary-row">
-                            <span>账号</span><span class="summary-row__val mono" id="accUser">—</span>
-                        </div>
-                        <div class="summary-row">
-                            <span>角色</span><span class="summary-row__val" id="accRole">—</span>
-                        </div>
-                        <div class="summary-row">
-                            <span>数据更新</span><span class="summary-row__val" id="accData">—</span>
-                        </div>
-                        <button class="btn btn--ghost btn--block btn--sm" id="btnLogout2"
-                                style="margin-top:14px">退出登录</button>
+            <!-- 右：资料 / 密码 / 最近订单 -->
+            <div>
+                <!-- 基本资料 -->
+                <div class="panel">
+                    <div class="panel__head">
+                        <h3>基本资料</h3>
+                        <span class="small muted">修改后下单时自动带入收货信息</span>
                     </div>
-
-                    <div class="card card--pad">
-                        <h3 class="card__title" style="margin-bottom:14px">快捷入口</h3>
-                        <div class="stack" style="gap:10px">
-                            <a class="btn btn--ghost btn--block" href="cart.html" id="cartLink">
-                                待取清单 <span class="badge badge--accent" id="cartCount">0</span>
-                            </a>
-                            <a class="btn btn--ghost btn--block" href="orders.html">我的订单</a>
-                            <a class="btn btn--ghost btn--block" href="services.html">继续下单</a>
-                            <!-- 只有管理账号登录后才出现，公开页面里没有这个入口 -->
-                            <a class="btn btn--ghost btn--block" href="admin.html" id="adminEnter" hidden>
-                                运营后台
-                            </a>
+                    <div class="panel__body">
+                        <div class="form-grid">
+                            <div class="field">
+                                <label class="field__label">登录账号</label>
+                                <input class="input" id="pUsername" disabled>
+                            </div>
+                            <div class="field">
+                                <label class="field__label">姓名<span class="req">*</span></label>
+                                <input class="input" id="pName" placeholder="收货人姓名" maxlength="30">
+                            </div>
+                            <div class="field">
+                                <label class="field__label">联系电话<span class="req">*</span></label>
+                                <input class="input" id="pPhone" placeholder="11 位手机号" maxlength="11">
+                            </div>
+                            <div class="field">
+                                <label class="field__label">收货地址<span class="req">*</span></label>
+                                <input class="input" id="pAddress" placeholder="楼栋 + 房间号，例如 3 号宿舍楼 502" maxlength="120">
+                            </div>
+                        </div>
+                        <div class="field__error mt-2" id="profileErr"></div>
+                        <div class="row row--between row--wrap mt-2">
+                            <span class="tiny muted">手机号须为 11 位数字，收货地址不少于 4 个字。</span>
+                            <button class="btn btn--primary" id="btnSaveProfile" type="button">保存资料</button>
                         </div>
                     </div>
+                </div>
 
-                </aside>
+                <!-- 修改密码 -->
+                <div class="panel mt-4">
+                    <div class="panel__head">
+                        <h3>修改密码</h3>
+                        <span class="small muted">需先验证原密码，新密码至少 6 位</span>
+                    </div>
+                    <div class="panel__body">
+                        <div class="form-grid">
+                            <div class="field span-2">
+                                <label class="field__label">原密码<span class="req">*</span></label>
+                                <input class="input" id="pwOld" type="password" placeholder="当前使用的登录密码" autocomplete="current-password">
+                            </div>
+                            <div class="field">
+                                <label class="field__label">新密码<span class="req">*</span></label>
+                                <input class="input" id="pwNew" type="password" placeholder="至少 6 位" autocomplete="new-password">
+                            </div>
+                            <div class="field">
+                                <label class="field__label">确认新密码<span class="req">*</span></label>
+                                <input class="input" id="pwConfirm" type="password" placeholder="再输入一次新密码" autocomplete="new-password">
+                            </div>
+                        </div>
+                        <div class="field__error mt-2" id="pwErr"></div>
+                        <div class="row row--between row--wrap mt-2">
+                            <span class="tiny muted">密码在数据库中仅保存 BCrypt 密文，任何接口都不会返回明文或密文。</span>
+                            <button class="btn btn--primary" id="btnSavePw" type="button">修改密码</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 最近订单 -->
+                <div class="panel mt-4">
+                    <div class="panel__head">
+                        <h3>最近订单</h3>
+                        <a class="small" href="orders.html">查看全部 →</a>
+                    </div>
+                    <div id="recentList"><div class="loading-line"><span class="spinner"></span>加载中…</div></div>
+                </div>
             </div>
         </div>
     </section>
@@ -98,90 +126,135 @@
 
 <div id="app-footer"></div>
 
-<script src="assets/js/data.js"></script>
-<script src="assets/js/config.js"></script>
+<script src="assets/js/api.js"></script>
 <script src="assets/js/app.js"></script>
 <script>
-    /* ==========================================================================
-       我的中心
-       --------------------------------------------------------------------------
-       这个页面不查任何接口，全部数据在浏览器里算：
-         订单来自 data.js（历史）+ localStorage（本次演示下的单）
-         待取清单来自 localStorage
+(function () {
+    if (!App.guard(['CUSTOMER'])) return;
+    App.mount('member');
 
-       真实系统里这里会调 GET /api/stats/my 和 GET /api/orders，
-       而且 customerId 由后端从 Token 里取，前端传什么都不会越权。
-       ========================================================================== */
-    (function () {
-        App.Layout.mount('member');
+    function $(id) { return document.getElementById(id); }
+    var user = API.user() || {};
 
-        /* 没登录直接跳登录页，登录后回到这里 */
-        if (!App.Auth.requireLogin()) return;
+    $('pUsername').value = user.username || '';
+    $('greeting').textContent = (user.realName || user.username || '同学') + '，你好';
+    $('memName').textContent = user.realName || user.username || '—';
+    $('memRole').textContent = user.roleName || '顾客';
+    $('avatar').textContent = (user.realName || user.username || '?').slice(0, 1);
 
-        var user = App.Auth.user();
-        var isAdmin = user.roleCode === 'SUPER_ADMIN' || user.roleCode === 'ADMIN';
+    var profile = null;
 
-        /* ---------- 子导航 ---------- */
-        document.getElementById('subnav').innerHTML =
-            '<a class="subnav__item is-active" href="member.html">我的中心</a>' +
-            '<a class="subnav__item" href="orders.html">我的订单</a>' +
-            '<a class="subnav__item" href="cart.html">待取清单</a>';
+    function fillProfile(p) {
+        profile = p || {};
+        var name = p && p.custName ? p.custName : (user.realName || '');
+        $('pName').value = name;
+        $('pPhone').value = (p && p.phone) || '';
+        $('pAddress').value = (p && p.address) || '';
+    }
 
-        document.getElementById('greeting').textContent = user.realName + '，你好';
+    function loadStats() {
+        return API.get('/api/stats/my').then(function (s) {
+            $('msTotal').textContent = s.totalOrders;
+            $('msDone').textContent = s.finishedOrders;
+            $('msOngoing').textContent = s.ongoingOrders;
+            $('msCancel').textContent = s.cancelledOrders;
+            $('msCart').textContent = s.cartCount;
+            $('msAmount').textContent = App.money(s.totalAmount);
+        }).catch(function () { /* 静默 */ });
+    }
 
-        /* ---------- 账号信息 ---------- */
-        document.getElementById('accName').textContent = user.realName;
-        document.getElementById('accUser').textContent = user.username;
-        document.getElementById('accRole').textContent = user.roleName;
-        document.getElementById('accData').textContent =
-            ((App.DB.meta || {}).generatedAt || '—').slice(0, 10);
-
-        if (isAdmin) {
-            document.getElementById('adminTip').style.display = '';
-            var enter = document.getElementById('adminEnter');
-            if (enter) enter.hidden = false;
-        }
-
-        /* ---------- 订单统计 ---------- */
-        var mine = App.Order.mine();
-        var ONGOING = ['PENDING_PAY', 'PENDING_SHIP', 'SHIPPED'];
-
-        var ongoing = mine.filter(function (o) { return ONGOING.indexOf(o.status) >= 0; }).length;
-        var done = mine.filter(function (o) { return o.status === 'FINISHED'; }).length;
-        var amount = mine.reduce(function (n, o) {
-            return o.status === 'CANCELLED' ? n : n + Number(o.totalAmount || 0);
-        }, 0);
-
-        document.getElementById('statBar').innerHTML =
-            '<div class="stat-bar__item"><strong>' + mine.length + '</strong><span>累计订单</span></div>' +
-            '<div class="stat-bar__item"><strong>' + ongoing + '</strong><span>进行中</span></div>' +
-            '<div class="stat-bar__item"><strong>' + done + '</strong><span>已完成</span></div>' +
-            '<div class="stat-bar__item"><strong>¥' + App.money(amount) + '</strong><span>累计消费</span></div>';
-
-        /* ---------- 最近订单 ---------- */
-        var recent = mine.slice(0, 4);
-        var listBox = document.getElementById('recentList');
-
-        if (!recent.length) {
-            listBox.innerHTML = App.UI.empty(
-                isAdmin ? '管理账号没有个人订单' : '还没有下过单',
-                isAdmin ? '用顾客账号登录可以体验完整的下单流程' : '去服务大厅挑一个代取服务试试',
-                '<a class="btn btn--primary btn--sm" href="services.html" style="margin-top:16px">去下单</a>'
-            );
-        } else {
-            listBox.innerHTML = recent.map(App.UI.orderRow).join('');
-        }
-
-        /* ---------- 待取清单数量 ---------- */
-        var n = App.Cart.count();
-        document.getElementById('cartCount').textContent = n;
-
-        document.getElementById('btnLogout2').addEventListener('click', function () {
-            App.Auth.logout();
-            location.href = 'index.html';
+    function loadRecent() {
+        API.get('/api/orders?page=1&size=4').then(function (d) {
+            var list = (d && d.list) || [];
+            if (!list.length) {
+                $('recentList').innerHTML = App.empty('还没有下过单', '去服务大厅挑一项代取服务试试', 'receipt') +
+                    '<div class="center" style="padding-bottom:20px"><a class="btn btn--primary btn--sm" href="services.html">去下单</a></div>';
+                return;
+            }
+            $('recentList').innerHTML = list.map(function (o) {
+                return '<div class="order-row" style="cursor:pointer" onclick="location.href=\'order-detail.html?id=' + o.id + '\'">' +
+                    '<div class="order-row__top">' + App.statusBadge(o.status) +
+                    (o.status === 'PENDING_PAY' && o.payStatus === 'UNPAID' ? '' : App.payBadge(o.payStatus)) +
+                    '<span class="order-row__no">' + App.esc(o.orderNo) + '</span><span class="spacer"></span>' +
+                    '<span class="small muted">' + App.dt(o.createTime) + '</span></div>' +
+                    '<div class="order-row__main"><div>' +
+                    '<div class="order-row__name">' + App.esc(o.firstProductName || '代取服务') + (o.itemCount > 1 ? ' 等 ' + o.itemCount + ' 项' : '') + '</div>' +
+                    '<div class="order-row__meta">取件码 <span class="mono">' + App.esc(o.pickupCode || '—') + '</span> · ' + App.esc(o.stationName || '—') + '</div>' +
+                    '</div><div class="order-row__amount"><strong>' + App.money(o.totalAmount) + '</strong></div></div></div>';
+            }).join('');
+        }).catch(function (e) {
+            $('recentList').innerHTML = App.empty('最近订单加载失败', e.message, 'alert');
         });
-    })();
-</script>
+    }
 
+    API.get('/api/me/profile').then(function (p) {
+        fillProfile(p);
+    }).catch(function (e) {
+        $('profileErr').textContent = '资料加载失败：' + e.message;
+    });
+
+    loadStats();
+    loadRecent();
+
+    /* 保存资料 */
+    $('btnSaveProfile').addEventListener('click', function () {
+        var err = $('profileErr');
+        err.textContent = '';
+        var name = $('pName').value.trim();
+        var phone = $('pPhone').value.trim();
+        var addr = $('pAddress').value.trim();
+        if (!name) { err.textContent = '请填写姓名'; $('pName').focus(); return; }
+        if (!/^1[3-9]\d{9}$/.test(phone)) { err.textContent = '请填写 11 位手机号（1 开头）'; $('pPhone').focus(); return; }
+        if (addr.length < 4) { err.textContent = '请填写完整的收货地址（楼栋 + 房间号）'; $('pAddress').focus(); return; }
+
+        var btn = this;
+        btn.disabled = true;
+        btn.textContent = '保存中…';
+        API.put('/api/me/profile', { custName: name, phone: phone, address: addr }).then(function (p) {
+            fillProfile(p);
+            App.toast('个人资料已保存', 'ok');
+            /* 同步顶栏显示的名字 */
+            var u = API.user() || {};
+            u.realName = (p && p.custName) || name;
+            localStorage.setItem('shop_user', JSON.stringify(u));
+            $('memName').textContent = u.realName;
+            $('avatar').textContent = u.realName.slice(0, 1);
+            $('greeting').textContent = u.realName + '，你好';
+            App.mount('member');
+        }).catch(function (e) {
+            err.textContent = e.message;
+        }).finally(function () {
+            btn.disabled = false;
+            btn.textContent = '保存资料';
+        });
+    });
+
+    /* 修改密码 */
+    $('btnSavePw').addEventListener('click', function () {
+        var err = $('pwErr');
+        err.textContent = '';
+        var oldPw = $('pwOld').value;
+        var newPw = $('pwNew').value;
+        var cfm = $('pwConfirm').value;
+        if (!oldPw) { err.textContent = '请输入原密码'; $('pwOld').focus(); return; }
+        if (newPw.length < 6) { err.textContent = '新密码至少 6 位'; $('pwNew').focus(); return; }
+        if (newPw === oldPw) { err.textContent = '新密码不能与原密码相同'; $('pwNew').focus(); return; }
+        if (cfm !== newPw) { err.textContent = '两次输入的新密码不一致'; $('pwConfirm').focus(); return; }
+
+        var btn = this;
+        btn.disabled = true;
+        btn.textContent = '提交中…';
+        API.post('/api/me/password', { oldPassword: oldPw, newPassword: newPw }).then(function () {
+            $('pwOld').value = ''; $('pwNew').value = ''; $('pwConfirm').value = '';
+            App.toast('密码修改成功，下次登录请使用新密码', 'ok');
+        }).catch(function (e) {
+            err.textContent = e.message;
+        }).finally(function () {
+            btn.disabled = false;
+            btn.textContent = '修改密码';
+        });
+    });
+})();
+</script>
 </body>
 </html>

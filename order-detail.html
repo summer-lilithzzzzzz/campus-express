@@ -4,270 +4,241 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>订单详情 · 校园快递代取</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2312693f'/%3E%3Cpath d='M12 5l6 3.2v7.6L12 19l-6-3.2V8.2L12 5z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230e5a38'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
-
 <div id="app-nav"></div>
 
 <main>
-    <div class="container page-head">
-        <nav class="crumb" aria-label="面包屑">
-            <a href="index.html">首页</a>
-            <span class="crumb__sep">/</span>
-            <a href="member.html">我的中心</a>
-            <span class="crumb__sep">/</span>
-            <a href="orders.html">我的订单</a>
-            <span class="crumb__sep">/</span>
-            <span class="crumb__current">订单详情</span>
-        </nav>
-
-        <div class="subnav" id="subnav"></div>
+    <div class="container">
+        <div class="page-head">
+            <div class="breadcrumb">
+                <a href="index.html">首页</a><span>/</span>
+                <a href="orders.html" id="crumbOrders">我的订单</a><span>/</span><span>订单详情</span>
+            </div>
+            <h1>订单详情</h1>
+            <p>查看代取进度、取件信息与费用明细；可执行的操作会显示在右侧。</p>
+        </div>
     </div>
 
-    <section class="section--tight" style="padding-top:28px">
-        <div class="container" id="detailRoot"></div>
+    <section class="section--tight" style="padding-top:16px">
+        <div class="container" id="detailRoot">
+            <div class="loading-line"><span class="spinner"></span>加载订单详情…</div>
+        </div>
     </section>
 </main>
 
 <div id="app-footer"></div>
 
-<script src="assets/js/data.js"></script>
-<script src="assets/js/config.js"></script>
+<script src="assets/js/api.js"></script>
 <script src="assets/js/app.js"></script>
 <script>
-    /* ==========================================================================
-       订单详情
-       --------------------------------------------------------------------------
-       两件事值得讲：
+(function () {
+    if (!App.guard(['CUSTOMER', 'ADMIN', 'SUPER_ADMIN'])) return;
 
-       1) 页面靠 ?no=订单号 定位，不是 id。
-          订单号（DK20261213xxxx / MOCK000780）是业务主键，人能读、能口头报给客服；
-          数据库主键 id 是内部实现细节，不该出现在用户可见的链接里。
+    var isAdmin = API.isAdmin();
+    App.mount('orders');
+    if (isAdmin) $('crumbOrders').textContent = '订单管理';
 
-       2) 状态时间线由"状态编码"推出来，不是五套写死的 HTML。
-          真实系统的状态机是 PENDING_PAY → PENDING_SHIP → SHIPPED → FINISHED，
-          取消可以从待支付/待接单跳出去。这里用同一个顺序数组推每一格的颜色。
-       ========================================================================== */
-    (function () {
-        App.Layout.mount('member');
+    function $(id) { return document.getElementById(id); }
 
-        if (!App.Auth.requireLogin()) return;
+    var params = App.params();
+    var id = params.get('id');
+    var isNew = params.get('new') === '1';
+    var root = $('detailRoot');
 
-        document.getElementById('subnav').innerHTML =
-            '<a class="subnav__item" href="member.html">我的中心</a>' +
-            '<a class="subnav__item is-active" href="orders.html">我的订单</a>' +
-            '<a class="subnav__item" href="cart.html">待取清单</a>';
+    if (!id) {
+        root.innerHTML = '<div class="card">' + App.empty('没有指定订单', '请从订单列表点进来', 'receipt') +
+            '<div class="center" style="padding-bottom:24px"><a class="btn btn--primary btn--sm" href="orders.html">返回订单列表</a></div></div>';
+        return;
+    }
 
-        var no = App.qs('no');
-        var root = document.getElementById('detailRoot');
+    var ITEM_TYPE = {
+        SERVICE: { t: '代取服务', c: 'brand' },
+        ADDON: { t: '加购项', c: 'accent' },
+        UPSTAIRS_FEE: { t: '上楼费', c: 'pay' }
+    };
 
-        if (!no) {
-            root.innerHTML = '<div class="card">' + App.UI.empty(
-                '没有指定订单号',
-                '请从「我的订单」列表点进来',
-                '<a class="btn btn--primary btn--sm" href="orders.html" style="margin-top:16px">看我的订单</a>'
-            ) + '</div>';
-            return;
+    function esc(v) { return v === null || v === undefined || v === '' ? '—' : App.esc(v); }
+
+    function actionsFor(o) {
+        var list = [];
+        if (!isAdmin) {
+            if (o.status === 'PENDING_PAY') list.push({ act: 'pay', text: '立即支付', cls: 'btn--primary' });
+            if (o.status === 'SHIPPED') list.push({ act: 'finish', text: '确认收货', cls: 'btn--primary' });
+            if (o.status === 'PENDING_PAY' || o.status === 'PENDING_SHIP') list.push({ act: 'cancel', text: '取消订单', cls: 'btn--danger' });
+        } else {
+            if (o.status === 'PENDING_SHIP') list.push({ act: 'ship', text: '接单代取', cls: 'btn--accent' });
+            if (o.status === 'SHIPPED') list.push({ act: 'finish', text: '确认送达', cls: 'btn--primary' });
+            if (o.status === 'PENDING_PAY' || o.status === 'PENDING_SHIP') list.push({ act: 'cancel', text: '取消订单', cls: 'btn--danger' });
         }
+        return list;
+    }
 
-        var o = App.Order.get(no);
-
-        if (!o) {
-            root.innerHTML = '<div class="card">' + App.UI.empty(
-                '找不到这笔订单',
-                '订单号 ' + no + ' 不存在，或者不属于当前账号',
-                '<a class="btn btn--primary btn--sm" href="orders.html" style="margin-top:16px">返回订单列表</a>'
-            ) + '</div>';
-            return;
+    function timelineHtml(o) {
+        if (o.status === 'CANCELLED') {
+            var steps = [{ label: '提交订单', time: o.createTime, cls: 'is-done' }];
+            if (o.payTime) steps.push({ label: '完成支付', time: o.payTime, cls: 'is-done' });
+            steps.push({ label: '订单已取消', time: o.cancelTime, cls: 'is-now' });
+            return '<div class="timeline">' + steps.map(tlStep).join('') + '</div>';
         }
-
-        /* ---------- 状态对应的操作 ---------- */
-        var ACTIONS = {
-            PENDING_PAY: [
-                { key: 'pay', text: '立即支付', cls: 'btn--primary', needLocal: true },
-                { key: 'cancel', text: '取消订单', cls: 'btn--ghost', needLocal: true }
-            ],
-            PENDING_SHIP: [
-                { key: 'ship', text: '模拟接单', cls: 'btn--accent', needLocal: true },
-                { key: 'cancel', text: '取消订单', cls: 'btn--ghost', needLocal: true }
-            ],
-            SHIPPED: [
-                { key: 'finish', text: '确认送达', cls: 'btn--primary', needLocal: true }
-            ],
-            FINISHED: [],
-            CANCELLED: []
-        };
-
-        var actions = ACTIONS[o.status] || [];
-        var canAct = o.local;
-
-        /* ---------- 时间线 ---------- */
         var FLOW = ['PENDING_PAY', 'PENDING_SHIP', 'SHIPPED', 'FINISHED'];
-
-        var NODES = [
-            { title: '提交订单', time: o.createTime, tip: '订单已创建，等待支付' },
-            { title: '完成支付', time: o.payTime, tip: '等待代取同学接单' },
-            { title: '代取同学接单', time: o.shipTime, tip: '正在前往驿站取件' },
-            { title: '送达完成', time: o.finishTime, tip: '已送达指定地点' }
+        var idx = FLOW.indexOf(o.status);
+        if (idx < 0) idx = 0;
+        var all = [
+            { label: '提交订单', time: o.createTime },
+            { label: '完成支付', time: o.payTime },
+            { label: '开始代取', time: o.shipTime },
+            { label: '送达完成', time: o.finishTime }
         ];
+        return '<div class="timeline">' + all.map(function (s, i) {
+            var cls = i < idx ? 'is-done' : (i === idx ? 'is-now' : '');
+            return tlStep({ label: s.label, time: s.time, cls: cls });
+        }).join('') + '</div>';
+    }
 
-        function timeline() {
-            /* 已取消：只显示"提交"和"取消"两格 */
-            if (o.status === 'CANCELLED') {
-                return '<div class="timeline">' +
-                    nodeHtml('提交订单', o.createTime, 'is-done', '订单已创建') +
-                    nodeHtml('订单已取消', o.cancelTime, 'is-now', '款项按规则退回') +
-                    '</div>';
-            }
+    function tlStep(s) {
+        return '<div class="tl-step ' + (s.cls || '') + '">' +
+            '<span class="tl-step__dot"></span>' +
+            '<div class="tl-step__label">' + App.esc(s.label) + '</div>' +
+            '<div class="tl-step__time">' + (s.time ? App.dt(s.time) : '待完成') + '</div>' +
+            '</div>';
+    }
 
-            var idx = FLOW.indexOf(o.status);
-            if (idx < 0) idx = 0;
-
-            return '<div class="timeline">' + NODES.map(function (n, i) {
-                var cls = i < idx ? 'is-done' : (i === idx ? 'is-now' : '');
-                return nodeHtml(n.title, n.time, cls, n.tip);
-            }).join('') + '</div>';
+    function itemRows(items) {
+        if (!items || !items.length) {
+            return '<div class="empty"><div class="empty__title">没有明细数据</div></div>';
         }
+        return '<div class="table-wrap"><table class="table">' +
+            '<thead><tr><th>项目</th><th>类型</th><th class="num">单价</th><th class="num">数量</th><th class="num">小计</th></tr></thead><tbody>' +
+            items.map(function (it) {
+                var tp = ITEM_TYPE[it.itemType] || { t: it.itemTypeText || '服务', c: 'line' };
+                var sub = it.subtotal !== null && it.subtotal !== undefined ? it.subtotal : (Number(it.price || 0) * Number(it.quantity || 0));
+                return '<tr>' +
+                    '<td><b>' + App.esc(it.productName) + '</b>' +
+                    '<span class="sub">' + App.esc(it.productUnit || it.serviceSpec || '') +
+                    (it.stationName ? ' · ' + App.esc(it.stationName) : '') + '</span></td>' +
+                    '<td><span class="badge badge--' + tp.c + '">' + App.esc(it.itemTypeText || tp.t) + '</span></td>' +
+                    '<td class="num">' + App.money(it.price) + '</td>' +
+                    '<td class="num">× ' + it.quantity + '</td>' +
+                    '<td class="num"><strong>' + App.money(sub) + '</strong></td>' +
+                    '</tr>';
+            }).join('') + '</tbody></table></div>';
+    }
 
-        function nodeHtml(title, time, cls, tip) {
-            return '<div class="timeline__item ' + cls + '">' +
-                '<span class="timeline__dot"></span>' +
-                '<div class="timeline__title">' + App.esc(title) + '</div>' +
-                '<div class="timeline__time">' + (time ? App.fmtTime(time) : App.esc(tip)) + '</div>' +
-                '</div>';
-        }
+    function dlItem(label, value) {
+        return '<div class="dl__item"><dt>' + App.esc(label) + '</dt><dd>' + value + '</dd></div>';
+    }
 
-        /* ---------- 明细 ---------- */
-        function itemsHtml() {
-            if (o.items && o.items.length) {
-                return o.items.map(function (it) {
-                    return '<div class="row row--between" style="padding:12px 0;border-bottom:1px dashed #eef2ef">' +
-                        '<div>' +
-                        '<div style="font-weight:600;font-size:14px">' + App.esc(it.productName) + '</div>' +
-                        '<div class="text-sm text-muted">¥' + App.money(it.price) + ' × ' + it.qty +
-                        (it.stationName ? ' · ' + App.esc(it.stationName) : '') +
-                        (it.pickupCode ? ' · 取件码 ' + App.esc(it.pickupCode) : '') +
-                        '</div>' +
-                        '</div>' +
-                        '<span class="price"><span class="price__cur">¥</span>' +
-                        '<span class="price__num" style="font-size:16px">' +
-                        App.money(Number(it.price) * Number(it.qty)) + '</span></span>' +
-                        '</div>';
-                }).join('');
-            }
+    function render(d) {
+        var o = d.order || {};
+        var items = d.items || [];
+        var acts = actionsFor(o);
+        var addr = (o.receiverAddress || '') + (o.upstairsFloor && o.upstairsFloor > 0 ? '（送货上楼至 ' + o.upstairsFloor + ' 层）' : '');
 
-            /* 历史订单没有明细数组，只有快照名称和项数 */
-            return '<div class="row row--between" style="padding:12px 0">' +
-                '<div>' +
-                '<div style="font-weight:600;font-size:14px">' + App.esc(o.firstProductName || '代取服务') +
-                (o.itemCount > 1 ? ' 等 ' + o.itemCount + ' 项' : '') + '</div>' +
-                '<div class="text-sm text-muted">历史订单（来自数据库导出）</div>' +
-                '</div>' +
-                '<span class="price"><span class="price__cur">¥</span>' +
-                '<span class="price__num" style="font-size:16px">' + App.money(o.totalAmount) + '</span></span>' +
-                '</div>';
-        }
-
-        /* ---------- 主结构 ---------- */
         root.innerHTML =
-            '<div class="layout-2col">' +
-
-            '<div class="stack" style="gap:24px">' +
+            '<div class="cart-grid" style="grid-template-columns:minmax(0,1fr) 360px">' +
+            '<div>' +
+            (isNew
+                ? '<div class="card card--pad mb-3" style="background:var(--ok-50);border-color:#c8e9d3;color:#14532d;display:flex;gap:10px;align-items:center">' +
+                  App.icon('check', 18) + '<span><b>下单成功！</b>订单已创建，当前为「待支付」，完成支付后进入接单队列。</span></div>'
+                : '') +
 
             /* 订单头 */
             '<div class="card card--pad">' +
-            '<div class="row row--between" style="flex-wrap:wrap;gap:12px">' +
-            '<div>' +
-            '<div class="text-sm text-muted">订单号</div>' +
-            '<div class="mono" style="font-size:17px;font-weight:700;margin-top:2px">' +
-            App.esc(o.orderNo) + '</div>' +
-            '</div>' +
-            '<div style="text-align:right">' +
-            App.UI.statusBadge(o.status, o.statusText) +
-            '<div class="text-sm text-muted" style="margin-top:6px">下单于 ' +
-            App.fmtTime(o.createTime) + '</div>' +
-            '</div>' +
-            '</div>' +
-            '</div>' +
+            '<div class="row row--between row--wrap" style="gap:12px">' +
+            '<div><div class="tiny muted">订单编号</div>' +
+            '<div class="mono" style="font-size:19px;font-weight:700;margin-top:2px">' + App.esc(o.orderNo) + '</div>' +
+            '<div class="small muted mt-1">下单于 ' + App.dt(o.createTime) +
+            (o.custName ? ' · 顾客 ' + App.esc(o.custName) + (o.custPhone ? '（' + App.esc(o.custPhone) + '）' : '') : '') + '</div></div>' +
+            '<div class="right">' + App.statusBadge(o.status) +
+            (o.status === 'PENDING_PAY' && o.payStatus === 'UNPAID' ? '' : ' ' + App.payBadge(o.payStatus)) + '</div>' +
+            '</div></div>' +
 
             /* 进度 */
-            '<div class="card card--pad">' +
-            '<h3 class="card__title" style="margin-bottom:18px">代取进度</h3>' +
-            timeline() +
+            '<div class="card card--pad mt-3">' +
+            '<div class="row row--between"><h3>代取进度</h3>' +
+            '<span class="badge badge--line">' + App.esc(o.statusText || '') + '</span></div>' +
+            '<div class="mt-2">' + timelineHtml(o) + '</div>' +
             '</div>' +
 
             /* 明细 */
+            '<div class="panel mt-3">' +
+            '<div class="panel__head"><h3>服务明细</h3><span class="small muted">共 ' + items.length + ' 行</span></div>' +
+            itemRows(items) +
+            '<div class="panel__body" style="border-top:1px solid var(--line-2)">' +
+            '<div class="summary__row summary__row--total" style="margin-top:0;border-top:none;padding-top:0">' +
+            '<span>订单金额</span><strong>' + App.money(o.totalAmount) + '</strong></div>' +
+            '</div></div>' +
+            '</div>' +
+
+            /* 右侧 */
+            '<aside class="summary">' +
             '<div class="card card--pad">' +
-            '<h3 class="card__title" style="margin-bottom:8px">服务明细</h3>' +
-            itemsHtml() +
-            '<div class="summary-total">' +
-            '<span>订单金额</span>' +
-            '<span class="price"><span class="price__cur">¥</span>' +
-            '<span class="price__num" style="font-size:22px">' + App.money(o.totalAmount) + '</span></span>' +
-            '</div>' +
-            '</div>' +
+            '<h3 style="margin-bottom:12px">收货与取件信息</h3>' +
+            '<div class="dl" style="grid-template-columns:1fr">' +
+            dlItem('收货人', App.esc(o.receiverName || '—')) +
+            dlItem('手机号', App.esc(o.receiverPhone || '—')) +
+            dlItem('收货地址', App.esc(addr || '—')) +
+            dlItem('取件码', '<b class="mono" style="color:var(--brand);font-size:15px">' + esc(o.pickupCode) + '</b>') +
+            dlItem('取件驿站', App.esc(o.stationName || '—')) +
+            (o.expressCompany ? dlItem('快递公司', App.esc(o.expressCompany)) : '') +
+            dlItem('期望送达', esc(o.expectTime)) +
+            (o.remark ? dlItem('备注', App.esc(o.remark)) : '') +
+            '</div></div>' +
 
-            '</div>' +
-
-            /* 右栏 */
-            '<aside class="stack side-sticky" style="gap:20px">' +
-
-            '<div class="card card--pad">' +
-            '<h3 class="card__title" style="margin-bottom:14px">取件信息</h3>' +
-            row('取件码', '<b class="mono" style="font-size:16px;color:var(--brand)">' +
-                App.esc(o.pickupCode || '—') + '</b>') +
-            row('驿站', o.stationName || '—') +
-            (o.expressCompany ? row('快递公司', o.expressCompany) : '') +
-            row('期望送达', o.expectTime ? App.fmtTime(o.expectTime) : '—') +
-            row('送达地址', o.receiverAddress || '—') +
-            (o.remark ? row('备注', o.remark) : '') +
-            '</div>' +
-
-            '<div class="card card--pad">' +
-            '<h3 class="card__title" style="margin-bottom:14px">操作</h3>' +
-            (actions.length
-                ? '<div class="stack" style="gap:10px">' + actions.map(function (a) {
-                    return '<button class="btn ' + a.cls + ' btn--block" data-act="' + a.key + '">' +
-                        a.text + '</button>';
+            '<div class="card card--pad mt-3">' +
+            '<h3 style="margin-bottom:12px">可执行操作</h3>' +
+            (acts.length
+                ? '<div class="row" style="gap:10px;flex-wrap:wrap">' + acts.map(function (a) {
+                    return '<button type="button" class="btn ' + a.cls + ' btn--sm" data-act="' + a.act + '">' + a.text + '</button>';
                 }).join('') + '</div>'
-                : '<p class="text-sm text-muted">订单已结束，没有可执行的操作。</p>') +
-            (canAct ? '' : '<p class="text-sm text-muted" style="margin-top:12px">' +
-                '这是数据库导出的历史订单，只读；本次演示下的订单可以操作。</p>') +
-            '<a class="btn btn--text btn--block" href="orders.html" style="margin-top:8px">返回订单列表</a>' +
+                : '<p class="small muted">订单已结束，没有可执行的流转操作。</p>') +
+            '<p class="tiny muted mt-3" style="line-height:1.7">规则：待支付 → 支付 → 待接单；管理员接单后为代取中；确认收货 / 送达后为已完成；代取中之前可取消并回补库存。</p>' +
+            '<div class="mt-3"><a class="btn btn--ghost btn--sm btn--block" href="orders.html">返回订单列表</a></div>' +
             '</div>' +
-
             '</aside>' +
             '</div>';
 
-        function row(label, value) {
-            return '<div class="summary-row">' +
-                '<span>' + App.esc(label) + '</span>' +
-                '<span class="summary-row__val" style="text-align:right;max-width:60%">' + value + '</span>' +
-                '</div>';
-        }
-
-        /* ---------- 操作 ---------- */
         root.querySelectorAll('[data-act]').forEach(function (btn) {
             btn.addEventListener('click', function () {
-                var act = btn.dataset.act;
-
-                if (act === 'cancel' && !confirm('确定要取消这笔订单吗？')) return;
-
-                var res = App.Order.transition(o.orderNo, act);
-                if (!res.ok) {
-                    App.UI.toast(res.msg, 'err');
-                    return;
+                var act = btn.getAttribute('data-act');
+                var fire = function () {
+                    btn.disabled = true;
+                    API.post('/api/orders/' + o.id + '/' + act).then(function () {
+                        App.toast({ pay: '支付成功，等待管理员接单', ship: '已接单，开始代取', finish: '订单已完成', cancel: '订单已取消，库存已回补' }[act] || '操作成功', 'ok');
+                        load(false);
+                    }).catch(function (e) {
+                        App.toast(e.message, 'err');
+                        btn.disabled = false;
+                    });
+                };
+                if (act === 'cancel') {
+                    App.confirm('确定要取消这笔订单吗？取消后库存会回补，已支付的款项将标记退款。', '取消订单', true).then(function (ok) {
+                        if (ok) fire();
+                    });
+                } else {
+                    fire();
                 }
-
-                var text = { pay: '支付成功', ship: '已接单，开始代取', finish: '已确认送达', cancel: '订单已取消' };
-                App.UI.toast(text[act] || '操作成功', 'ok');
-                setTimeout(function () { location.reload(); }, 600);
             });
         });
-    })();
-</script>
+    }
 
+    function load(showLoading) {
+        if (showLoading) root.innerHTML = '<div class="loading-line"><span class="spinner"></span>加载订单详情…</div>';
+        API.get('/api/orders/' + encodeURIComponent(id)).then(function (d) {
+            render(d);
+        }).catch(function (e) {
+            root.innerHTML = '<div class="card">' +
+                App.empty('无法查看这笔订单', e.message, 'alert') +
+                '<div class="center" style="padding-bottom:24px"><a class="btn btn--primary btn--sm" href="orders.html">返回订单列表</a></div>' +
+                '</div>';
+        });
+    }
+
+    load(true);
+})();
+</script>
 </body>
 </html>

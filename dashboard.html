@@ -4,471 +4,427 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>数据看板 · 校园快递代取</title>
-    <meta name="description" content="校园快递代取平台运营数据看板：订单趋势、状态分布、服务热销榜与顾客排行。">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2312693f'/%3E%3Cpath d='M12 5l6 3.2v7.6L12 19l-6-3.2V8.2L12 5z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230e5a38'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
-
 <div id="app-nav"></div>
 
 <main>
-    <div class="container page-head">
-        <nav class="crumb" aria-label="面包屑">
-            <a href="index.html">首页</a>
-            <span class="crumb__sep">/</span>
-            <a href="about.html">关于我们</a>
-            <span class="crumb__sep">/</span>
-            <span class="crumb__current">数据看板</span>
-        </nav>
-
-        <h1 class="page-head__title">运营数据看板</h1>
-        <p class="page-head__desc">
-            统计口径统一：<b>已取消的订单不计入营收和销量</b>。
-            图表用的是本地文件，断网也能画出来。
-        </p>
-
-        <div class="subnav" id="subnav"></div>
+    <div class="container">
+        <div class="page-head">
+            <div class="breadcrumb">
+                <a href="index.html">首页</a><span>/</span>
+                <a href="admin.html">管理后台</a><span>/</span><span>数据看板</span>
+            </div>
+            <div class="row row--between row--wrap" style="gap:12px">
+                <div>
+                    <h1>数据看板</h1>
+                    <p>统计口径统一：<b>已取消的订单不计入营收与销量</b>。所有数字实时来自达梦数据库，仅超级管理员可见。</p>
+                </div>
+                <div class="row" style="gap:8px">
+                    <span class="badge badge--accent">超级管理员</span>
+                    <button class="btn btn--ghost btn--sm" id="btnReload" type="button">刷新数据</button>
+                    <button class="btn btn--ghost btn--sm" id="btnPrint" type="button">打印报表</button>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <section class="section--tight">
-        <div class="container">
-
-            <!-- 关键指标 -->
-            <div class="grid grid--4" id="kpiGrid" style="margin-bottom:20px"></div>
-
-            <!-- 趋势 -->
-            <div class="card card--pad" style="margin-bottom:20px">
-                <div class="row row--between" style="margin-bottom:6px">
-                    <h3 class="card__title">近 30 天订单与营收趋势</h3>
-                    <span class="text-sm text-muted">左轴订单量 · 右轴营收（元）</span>
-                </div>
-                <div class="chart" id="chartTrend"></div>
-            </div>
-
-            <!-- 两个并排 -->
-            <div class="grid grid--2" style="margin-bottom:20px">
-                <div class="card card--pad">
-                    <h3 class="card__title" style="margin-bottom:6px">订单状态分布</h3>
-                    <div class="chart chart--sm" id="chartStatus"></div>
-                </div>
-                <div class="card card--pad">
-                    <h3 class="card__title" style="margin-bottom:6px">分类营收占比</h3>
-                    <div class="chart chart--sm" id="chartCategory"></div>
-                </div>
-            </div>
-
-            <!-- 服务热销 -->
-            <div class="card card--pad" style="margin-bottom:20px">
-                <div class="row row--between" style="margin-bottom:6px">
-                    <h3 class="card__title">服务热销榜 TOP 10</h3>
-                    <span class="text-sm text-muted">按售出份数统计</span>
-                </div>
-                <div class="chart" id="chartProduct"></div>
-            </div>
-
-            <!-- 表格区 -->
-            <div class="grid grid--2">
-
-                <div class="card" style="overflow:hidden">
-                    <div class="card__head">
-                        <h3 class="card__title">顾客消费排行</h3>
-                        <span class="text-sm text-muted">TOP 10</span>
-                    </div>
-                    <div style="overflow-x:auto">
-                        <table class="table" id="customerTable"></table>
-                    </div>
-                </div>
-
-                <div class="card" style="overflow:hidden">
-                    <div class="card__head">
-                        <h3 class="card__title">待处理任务</h3>
-                        <span class="text-sm text-muted">待接单 + 代取中</span>
-                    </div>
-                    <div style="overflow-x:auto">
-                        <table class="table" id="pendingTable"></table>
-                    </div>
-                </div>
-
-            </div>
-
-            <p class="text-sm text-muted" style="margin-top:24px;text-align:center">
-                数据生成时间：<span id="genTime">—</span> ·
-                来源：<span id="genSource">—</span> ·
-                重新导出会刷新本页所有数字
-            </p>
-
+    <section class="section--tight" style="padding-top:16px">
+        <div class="container" id="dashRoot">
+            <div class="loading-line"><span class="spinner"></span>加载统计数据…</div>
         </div>
     </section>
 </main>
 
 <div id="app-footer"></div>
 
-<!-- 图表库用本地文件，不依赖网络 -->
 <script src="assets/js/echarts.min.js"></script>
-<script src="assets/js/data.js"></script>
-<script src="assets/js/config.js"></script>
+<script src="assets/js/api.js"></script>
 <script src="assets/js/app.js"></script>
 <script>
-    /* ==========================================================================
-       数据看板
-       --------------------------------------------------------------------------
-       四张图的数据全部来自 data.js 里的 stats 对象，也就是后端 /api/stats/*
-       接口的返回结果。页面本身不做任何计算，只负责"把数字画成图"。
+(function () {
+    if (!App.guard(['SUPER_ADMIN'])) return;
+    App.mount('dashboard');
 
-       图表用 ECharts，本地文件，断网也能画。
-       配色跟着全站的样式变量走，看起来是一套东西。
-       ========================================================================== */
-    (function () {
-        App.Layout.mount('about');
+    function $(id) { return document.getElementById(id); }
+    var root = $('dashRoot');
 
-        /* 运营数据只对管理账号开放。没登录先去登录，登录了但不是管理员
-           就在页面上拦下来 —— 公开页面里已经没有指向这里的链接，
-           这里再兜一道，避免直接输地址就能看。 */
-        if (!App.Auth.requireAdmin(function (reason) {
-            var guest = reason === 'guest';
-            document.querySelector('main').innerHTML =
-                '<div class="container" style="padding:80px 0">' +
-                '<div class="empty">' +
-                '<div class="empty__title">' +
-                (guest ? '请先登录' : '这个页面需要管理账号') + '</div>' +
-                '<div class="empty__desc">数据看板只对管理账号开放。' +
-                '如果你只是想看看网站，回 <a href="index.html">首页</a> 就行。</div>' +
-                '<a class="btn btn--primary" href="login.html?redirect=dashboard.html" ' +
-                'style="margin-top:18px">' + (guest ? '去登录' : '换个账号登录') + '</a>' +
-                '</div></div>';
-        })) return;
+    /* 全站配色：主色绿系 + 琥珀 + 少量蓝紫做区分 */
+    var PALETTE = ['#0e5a38', '#18794d', '#3fa774', '#8ecfae', '#e08a00', '#f2b544', '#1d4ed8', '#6d28d9'];
+    var AXIS = '#89968f';
+    var GRID = '#e6e8e2';
 
-        document.getElementById('subnav').innerHTML =
-            '<a class="subnav__item" href="about.html">平台介绍</a>' +
-            '<a class="subnav__item is-active" href="dashboard.html">数据看板</a>' +
-            '<a class="subnav__item" href="services.html">服务大厅</a>';
+    var salesGran = 'week';
+    var chartInsts = [];
 
-        var stats = App.DB.stats || {};
-        var ov = stats.overview || {};
+    function kpi(ic, label, value, unit, hint, cls) {
+        return '<div class="kpi ' + (cls || '') + '">' +
+            '<div class="kpi__label">' + App.icon(ic, 15) + App.esc(label) + '</div>' +
+            '<div class="kpi__value">' + value + (unit ? '<small>' + unit + '</small>' : '') + '</div>' +
+            '<div class="kpi__hint">' + App.esc(hint) + '</div></div>';
+    }
 
-        /* 全站统一配色：主色绿系 + 琥珀 + 少量蓝紫做区分 */
-        var PALETTE = ['#12693f', '#1c9a5c', '#3fb27f', '#8ecfae', '#e08a00', '#f2b544', '#1d4ed8', '#6d28d9'];
-        var AXIS_COLOR = '#89968f';
-        var LINE_COLOR = '#e4e9e5';
+    function skeleton() {
+        root.innerHTML =
+            '<div class="kpi-grid mb-3">' +
+            '<div class="skeleton" style="height:104px;border-radius:16px"></div><div class="skeleton" style="height:104px;border-radius:16px"></div>' +
+            '<div class="skeleton" style="height:104px;border-radius:16px"></div><div class="skeleton" style="height:104px;border-radius:16px"></div>' +
+            '</div>' +
+            '<div class="card card--pad mb-3"><div class="skeleton" style="height:260px"></div></div>' +
+            '<div class="grid grid--2 mb-3"><div class="card card--pad"><div class="skeleton" style="height:220px"></div></div>' +
+            '<div class="card card--pad"><div class="skeleton" style="height:220px"></div></div></div>';
+    }
 
-        var meta = App.DB.meta || {};
-        document.getElementById('genTime').textContent = meta.generatedAt || '—';
-        document.getElementById('genSource').textContent = meta.source || '—';
+    function load() {
+        skeleton();
+        Promise.all([
+            API.get('/api/stats/overview'),
+            API.get('/api/stats/daily?days=30'),
+            API.get('/api/stats/status'),
+            API.get('/api/stats/product-top?top=10'),
+            API.get('/api/stats/category'),
+            API.get('/api/stats/customer-top?top=10'),
+            API.get('/api/stats/pending?limit=8'),
+            API.get('/api/stats/slow-moving?days=30&limit=8'),
+            API.get('/api/stats/sales-by?gran=' + salesGran + '&n=6'),
+            API.get('/api/restock/rules'),
+            API.get('/api/restock/logs?limit=8')
+        ]).then(function (r) {
+            render({
+                ov: r[0] || {}, daily: r[1] || [], status: r[2] || [], productTop: r[3] || [],
+                category: r[4] || [], customerTop: r[5] || [], pending: r[6] || [],
+                slow: r[7] || [], sales: r[8] || [], restockRules: r[9] || [], restockLogs: r[10] || []
+            });
+        }).catch(function (e) {
+            root.innerHTML = '<div class="card card--pad">' + App.empty('统计数据加载失败', e.message, 'alert') + '</div>';
+        });
+    }
 
-        /* ---------- 1. 关键指标卡 ---------- */
-        function kpi(label, value, unit, foot, cls, ic) {
-            return '<div class="kpi' + (cls ? ' ' + cls : '') + '">' +
-                '<div class="kpi__label">' + App.icon(ic || 'chart') + App.esc(label) + '</div>' +
-                '<div class="kpi__value">' + value +
-                (unit ? '<small>' + App.esc(unit) + '</small>' : '') + '</div>' +
-                (foot ? '<div class="kpi__foot">' + App.esc(foot) + '</div>' : '') +
-                '</div>';
+    function render(D) {
+        var ov = D.ov;
+
+        var kpis =
+            '<div class="kpi-grid mb-3">' +
+            kpi('box', '订单总量', ov.totalOrders || 0, '单', '含历史与今日') +
+            kpi('trend', '有效营收', '¥' + App.num2(ov.totalRevenue), '', '不含已取消订单', 'kpi--brand') +
+            kpi('check', '完成率', ov.finishRate || 0, '%', '已完成 ' + (ov.finishedOrders || 0) + ' 单') +
+            kpi('tag', '客单价', '¥' + App.num2(ov.avgAmount), '', '有效订单均值') +
+            kpi('clock', '今日订单', ov.todayOrders || 0, '单', '今日营收 ¥' + App.num2(ov.todayRevenue)) +
+            kpi('truck', '待处理', ov.pendingTaskCount || 0, '单', '待接单 ' + (ov.pendingShipOrders || 0) + ' · 代取中 ' + (ov.shippedOrders || 0)) +
+            kpi('box', '在售服务', ov.serviceCount || 0, '项', '可正常下单') +
+            kpi('users', '注册顾客', ov.customerCount || 0, '人', '累计建档顾客') +
+            '</div>';
+
+        var trend =
+            '<div class="card card--pad mb-3">' +
+            '<div class="row row--between row--wrap mb-2"><h3>近 30 天订单与营收趋势</h3>' +
+            '<span class="small muted">柱：订单量（单） · 线：营收（元）</span></div>' +
+            '<div class="chart chart--lg" id="chartTrend"></div></div>';
+
+        var twoPie =
+            '<div class="grid grid--2 mb-3">' +
+            '<div class="card card--pad"><div class="row row--between mb-2"><h3>订单状态分布</h3><span class="small muted">按订单数</span></div>' +
+            '<div class="chart chart--sm" id="chartStatus"></div></div>' +
+            '<div class="card card--pad"><div class="row row--between mb-2"><h3>分类营收占比</h3><span class="small muted">不含已取消</span></div>' +
+            '<div class="chart chart--sm" id="chartCategory"></div></div>' +
+            '</div>';
+
+        var twoBar =
+            '<div class="grid grid--2 mb-3">' +
+            '<div class="card card--pad"><div class="row row--between mb-2"><h3>服务热销榜 TOP 10</h3><span class="small muted">按售出份数</span></div>' +
+            '<div class="chart chart--lg" id="chartProduct"></div></div>' +
+            '<div class="card card--pad">' +
+            '<div class="row row--between row--wrap mb-2"><h3>不同时间段销售额</h3>' +
+            '<div class="chips" id="salesChips">' +
+            '<button type="button" class="chip' + (salesGran === 'week' ? ' is-active' : '') + '" data-gran="week">按周</button>' +
+            '<button type="button" class="chip' + (salesGran === 'month' ? ' is-active' : '') + '" data-gran="month">按月</button>' +
+            '</div></div>' +
+            '<div class="bar-list mt-3" id="salesList"></div>' +
+            '<p class="tiny muted mt-3">按周统计使用 ISO 周（周一到周日），按月统计格式为 YYYY-MM；只统计未取消订单的营收。</p>' +
+            '</div>' +
+            '</div>';
+
+        var customers = D.customerTop || [];
+        var custTable =
+            '<div class="panel"><div class="panel__head"><h3>顾客消费排行 TOP 10</h3><span class="small muted">按累计消费</span></div>' +
+            '<div class="table-wrap"><table class="table"><thead><tr><th>#</th><th>顾客</th><th class="num">订单数</th><th class="num">完成</th><th class="num">累计消费</th></tr></thead><tbody>' +
+            (customers.length ? customers.map(function (c, i) {
+                return '<tr><td class="num muted">' + (i + 1) + '</td>' +
+                    '<td><b>' + App.esc(c.custName) + '</b><span class="sub mono">' + App.esc(c.phone || '') + '</span></td>' +
+                    '<td class="num">' + c.orderCnt + '</td><td class="num">' + c.finishedCnt + '</td>' +
+                    '<td class="num"><strong>' + App.money(c.totalAmount) + '</strong></td></tr>';
+            }).join('') : '<tr><td colspan="5"><div class="empty"><div class="empty__title">暂无顾客消费数据</div></div></td></tr>') +
+            '</tbody></table></div></div>';
+
+        var slow = D.slow || [];
+        var slowTable =
+            '<div class="panel"><div class="panel__head"><h3>滞销服务（近 30 天）</h3><span class="small muted">成交量最低的在售服务</span></div>' +
+            '<div class="table-wrap"><table class="table"><thead><tr><th>服务</th><th>编号</th><th class="num">库存</th><th class="num">近 30 天销量</th><th class="num">销售额</th></tr></thead><tbody>' +
+            (slow.length ? slow.map(function (s) {
+                return '<tr><td><b>' + App.esc(s.productName) + '</b>' +
+                    (s.qty === 0 ? ' <span class="badge badge--danger">零成交</span>' : '') + '</td>' +
+                    '<td class="mono">' + App.esc(s.productCode) + '</td>' +
+                    '<td class="num">' + s.stock + '</td>' +
+                    '<td class="num">' + s.qty + '</td>' +
+                    '<td class="num">' + App.money(s.amount) + '</td></tr>';
+            }).join('') : '<tr><td colspan="5"><div class="empty"><div class="empty__title">暂无滞销数据</div></div></td></tr>') +
+            '</tbody></table></div></div>';
+
+        var pending = D.pending || [];
+        var pendingTable =
+            '<div class="panel mt-3"><div class="panel__head"><h3>待处理任务</h3><span class="small muted">待接单 + 代取中，按创建时间升序</span></div>' +
+            '<div class="table-wrap"><table class="table"><thead><tr><th>订单号</th><th>取件码</th><th>顾客</th><th>状态</th><th>驿站</th><th>送达地址</th><th class="num">操作</th></tr></thead><tbody>' +
+            (pending.length ? pending.map(function (p) {
+                return '<tr><td><a class="mono" href="order-detail.html?id=' + p.orderId + '">' + App.esc(p.orderNo) + '</a></td>' +
+                    '<td class="mono">' + App.esc(p.pickupCode || '—') + '</td>' +
+                    '<td>' + App.esc(p.custName || '—') + '<span class="sub mono">' + App.esc(p.phone || '') + '</span></td>' +
+                    '<td>' + App.statusBadge(p.status) + '</td>' +
+                    '<td class="small">' + App.esc(p.stationName || '—') + '</td>' +
+                    '<td class="small">' + App.esc(p.receiverAddress || '—') + '</td>' +
+                    '<td class="num"><a class="btn btn--ghost btn--sm" href="order-detail.html?id=' + p.orderId + '">去处理</a></td></tr>';
+            }).join('') : '<tr><td colspan="7"><div class="empty"><div class="empty__title">当前没有待处理订单</div><div class="empty__desc">待接单与代取中的订单会出现在这里</div></div></td></tr>') +
+            '</tbody></table></div></div>';
+
+        /* ---------- 每日定时补货 ---------- */
+        var rules = D.restockRules || [];
+        var ruleTable =
+            '<div class="panel"><div class="panel__head"><h3>每日定时补货规则</h3>' +
+            '<span class="small muted">每天 00:05 自动执行 · 只补在售项目</span></div>' +
+            '<div class="table-wrap"><table class="table"><thead><tr><th>服务分类</th><th class="num">每日补货</th><th class="num">库存上限</th><th>规则说明</th></tr></thead><tbody>' +
+            (rules.length ? rules.map(function (r) {
+                return '<tr><td style="white-space:nowrap"><b>' + App.esc(r.categoryName) + '</b></td>' +
+                    '<td class="num" style="white-space:nowrap"><strong>+' + r.dailyQty + '</strong> 件/天</td>' +
+                    '<td class="num" style="white-space:nowrap">' + r.maxStock + ' 件</td>' +
+                    '<td class="small muted">' + App.esc(r.remark || '') + '</td></tr>';
+            }).join('') : '<tr><td colspan="4"><div class="empty"><div class="empty__title">尚未配置补货规则</div><div class="empty__desc">请先执行 db/22_restock.sql</div></div></td></tr>') +
+            '</tbody></table></div>' +
+            '<div class="small muted" style="padding:12px 16px;border-top:1px solid var(--line)">补货量 = MIN(每日补货量, 库存上限 − 当前库存)；已达上限的项目补 0、不记日志。数量可在 <span class="mono">restock_rule</span> 表调整。</div>' +
+            '</div>';
+
+        var logs = D.restockLogs || [];
+        var logTable =
+            '<div class="panel"><div class="panel__head"><h3>最近补货记录</h3>' +
+            '<button type="button" class="btn btn--primary btn--sm" id="btnRestockRun">立即补货</button></div>' +
+            '<div class="table-wrap"><table class="table"><thead><tr><th>执行时间</th><th>服务项目</th><th class="num">库存变化</th><th>方式</th></tr></thead><tbody>' +
+            (logs.length ? logs.map(function (g) {
+                return '<tr><td class="small mono">' + App.esc(g.createTime || '') + '</td>' +
+                    '<td><b>' + App.esc(g.productName || '') + '</b><span class="sub mono">' + App.esc(g.productCode || '') + '</span></td>' +
+                    '<td class="num"><span class="muted">' + g.beforeStock + '</span> → <strong>' + g.afterStock + '</strong> <span class="badge badge--brand">+' + g.addQty + '</span></td>' +
+                    '<td>' + (g.runType === 'AUTO' ? '<span class="badge badge--brand">定时任务</span>' : '<span class="badge badge--accent">手动触发</span>') + '</td></tr>';
+            }).join('') : '<tr><td colspan="4"><div class="empty"><div class="empty__title">暂无补货记录</div><div class="empty__desc">每天 00:05 系统自动补货，也可点右上角「立即补货」手动补一次</div></div></td></tr>') +
+            '</tbody></table></div></div>';
+
+        var restock = '<div class="grid grid--2 mb-3" style="margin-top:16px">' + ruleTable + logTable + '</div>';
+
+        root.innerHTML = kpis + trend + twoPie + twoBar +
+            '<div class="grid grid--2">' + custTable + slowTable + '</div>' + restock + pendingTable +
+            '<p class="small muted mt-4 center">数据实时查询自达梦 DM8 · 每次进入或点击「刷新数据」都会重新统计</p>';
+
+        /* 手动补货：和定时任务走同一个存储过程，只是日志里记成 MANUAL */
+        var btnRun = $('btnRestockRun');
+        if (btnRun) {
+            btnRun.addEventListener('click', function () {
+                btnRun.disabled = true;
+                btnRun.textContent = '补货中…';
+                API.post('/api/restock/run').then(function (r) {
+                    App.toast(r.totalQty > 0
+                        ? '补货完成：' + r.kindCnt + ' 个项目，共 +' + r.totalQty + ' 件'
+                        : '所有项目均已达到库存上限，本次补货 0 件', 'ok');
+                    load();
+                }).catch(function (ex) {
+                    App.toast('补货失败：' + ex.message, 'err');
+                    btnRun.disabled = false;
+                    btnRun.textContent = '立即补货';
+                });
+            });
         }
 
-        document.getElementById('kpiGrid').innerHTML =
-            kpi('订单总量', ov.totalOrders || 0, '单', '含历史与今日', '', 'box') +
-            kpi('有效营收', '¥' + (ov.totalRevenue || 0), '', '不含已取消订单', 'kpi--accent', 'chart') +
-            kpi('完成率', ov.finishRate || 0, '%', '已完成 ' + (ov.finishedOrders || 0) + ' 单', '', 'check') +
-            kpi('客单价', '¥' + (ov.avgAmount || 0), '', '有效订单均值', '', 'filterTag') +
-            kpi('今日订单', ov.todayOrders || 0, '单', '今日营收 ¥' + (ov.todayRevenue || 0), '', 'clock') +
-            kpi('待处理', ov.pendingTaskCount || 0, '单', '待接单 + 代取中', '', 'truck') +
-            kpi('在售服务', ov.serviceCount || 0, '项', '可正常下单', '', 'pin') +
-            kpi('注册顾客', ov.customerCount || 0, '人', '含历史顾客', '', 'user');
+        /* 销售额条形列表 */
+        renderSales(D.sales || []);
 
-        /* 图表初始化统一加一层保护。
-           先探测 canvas 是否可用：ECharts 是画在 canvas 上的，环境不支持时
-           它的渲染循环会在后台不停抛异常刷屏，光靠 try/catch 拦不住（异常是异步抛的）。
-           所以先探测、再决定画不画。真实浏览器里这一步永远通过。 */
-        function canvasUsable() {
-            try {
-                var c = document.createElement('canvas');
-                return !!(c.getContext && c.getContext('2d'));
-            } catch (e) {
-                return false;
-            }
-        }
+        /* 图表等一帧再画，确保容器已有宽高 */
+        chartInsts = [];
+        setTimeout(function () {
+            safeChart('chartTrend', function () { initTrend(D.daily || []); });
+            safeChart('chartStatus', function () { initStatus(D.status || []); });
+            safeChart('chartCategory', function () { initCategory(D.category || []); });
+            safeChart('chartProduct', function () { initProduct(D.productTop || []); });
+        }, 30);
 
-        var CANVAS_OK = canvasUsable();
-
-        function chartFallback(id, msg) {
-            var box = document.getElementById(id);
-            if (!box) return;
-            box.innerHTML = '<div class="empty"><div class="empty__desc">' + App.esc(msg) + '</div></div>';
-        }
-
-        function safeChart(id, fn) {
-            if (typeof echarts === 'undefined') {
-                chartFallback(id, '图表脚本未加载，请检查 assets/js/echarts.min.js 是否存在');
-                return;
-            }
-            if (!CANVAS_OK) {
-                chartFallback(id, '当前环境不支持 canvas 绘图，图表已跳过（表格数据不受影响）');
-                return;
-            }
-            try {
-                fn();
-            } catch (e) {
-                chartFallback(id, '图表未能渲染：' + e.message);
-                if (window.console) console.warn('[dashboard] ' + id + ' 渲染失败', e);
-            }
-        }
-
-        /* ECharts 容器没尺寸时画不出来，统一在 window.load 后初始化，
-           确保 CSS 已经把高度算好 */
-        window.addEventListener('load', function () {
-            safeChart('chartTrend', initTrend);
-            safeChart('chartStatus', initStatus);
-            safeChart('chartCategory', initCategory);
-            safeChart('chartProduct', initProduct);
-
-            /* 窗口大小变化时重算：图表不会自动跟随容器宽度 */
-            var timer = null;
-            window.addEventListener('resize', function () {
-                clearTimeout(timer);
-                timer = setTimeout(function () {
-                    if (typeof echarts === 'undefined') return;
-                    ['chartTrend', 'chartStatus', 'chartCategory', 'chartProduct'].forEach(function (id) {
-                        var inst = echarts.getInstanceByDom(document.getElementById(id));
-                        if (inst) inst.resize();
-                    });
-                }, 160);
+        /* 周 / 月切换 */
+        $('salesChips').addEventListener('click', function (e) {
+            var chip = e.target.closest('.chip');
+            if (!chip) return;
+            var g = chip.getAttribute('data-gran');
+            if (g === salesGran) return;
+            salesGran = g;
+            Array.prototype.forEach.call(this.children, function (b) { b.classList.toggle('is-active', b === chip); });
+            $('salesList').innerHTML = '<div class="loading-line"><span class="spinner"></span>统计中…</div>';
+            API.get('/api/stats/sales-by?gran=' + g + '&n=6').then(renderSales).catch(function (ex) {
+                $('salesList').innerHTML = '<div class="small muted">加载失败：' + App.esc(ex.message) + '</div>';
             });
         });
+    }
 
-        /* ---------- 2. 趋势：柱状订单量 + 折线营收，双 Y 轴 ---------- */
-        function initTrend() {
-            var daily = stats.daily || [];
-            var dates = daily.map(function (d) { return d.statDate.slice(5); });
-            var orders = daily.map(function (d) { return d.orderCnt; });
-            var revenue = daily.map(function (d) { return d.revenue; });
-
-            var chart = echarts.init(document.getElementById('chartTrend'));
-
-            chart.setOption({
-                color: ['#12693f', '#e08a00'],
-                grid: { left: 8, right: 8, top: 40, bottom: 8, containLabel: true },
-                tooltip: {
-                    trigger: 'axis',
-                    axisPointer: { type: 'shadow' },
-                    backgroundColor: 'rgba(23,35,28,.92)',
-                    borderWidth: 0,
-                    textStyle: { color: '#fff', fontSize: 12 }
-                },
-                legend: { data: ['订单量', '营收'], right: 0, top: 0, icon: 'roundRect', itemHeight: 8 },
-                xAxis: {
-                    type: 'category',
-                    data: dates,
-                    axisLine: { lineStyle: { color: LINE_COLOR } },
-                    axisTick: { show: false },
-                    axisLabel: { color: AXIS_COLOR, fontSize: 11, interval: Math.floor(dates.length / 8) }
-                },
-                yAxis: [
-                    {
-                        type: 'value',
-                        name: '单',
-                        nameTextStyle: { color: AXIS_COLOR, fontSize: 11 },
-                        splitLine: { lineStyle: { color: LINE_COLOR, type: 'dashed' } },
-                        axisLabel: { color: AXIS_COLOR, fontSize: 11 }
-                    },
-                    {
-                        type: 'value',
-                        name: '元',
-                        nameTextStyle: { color: AXIS_COLOR, fontSize: 11 },
-                        splitLine: { show: false },
-                        axisLabel: { color: AXIS_COLOR, fontSize: 11 }
-                    }
-                ],
-                series: [
-                    {
-                        name: '订单量',
-                        type: 'bar',
-                        data: orders,
-                        barMaxWidth: 16,
-                        itemStyle: { borderRadius: [4, 4, 0, 0] }
-                    },
-                    {
-                        name: '营收',
-                        type: 'line',
-                        yAxisIndex: 1,
-                        data: revenue,
-                        smooth: true,
-                        symbol: 'circle',
-                        symbolSize: 5,
-                        lineStyle: { width: 2.5 },
-                        areaStyle: {
-                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                                { offset: 0, color: 'rgba(224,138,0,.22)' },
-                                { offset: 1, color: 'rgba(224,138,0,0)' }
-                            ])
-                        }
-                    }
-                ]
-            });
+    function renderSales(list) {
+        var box = $('salesList');
+        if (!box) return;
+        if (!list.length) {
+            box.innerHTML = '<div class="small muted">暂无销售数据</div>';
+            return;
         }
+        var max = 0;
+        list.forEach(function (s) { max = Math.max(max, Number(s.revenue || 0)); });
+        box.innerHTML = list.map(function (s) {
+            var pct = max > 0 ? Math.max(2, Math.round(Number(s.revenue || 0) / max * 100)) : 0;
+            return '<div class="bar-row" style="grid-template-columns:84px 1fr 132px">' +
+                '<span class="bar-row__label mono">' + App.esc(s.period) + '</span>' +
+                '<span class="bar-row__track"><span class="bar-row__fill" style="display:block;width:' + pct + '%"></span></span>' +
+                '<span class="bar-row__value">' + App.money(s.revenue) + ' · ' + s.orderCnt + ' 单</span>' +
+                '</div>';
+        }).join('');
+    }
 
-        /* ---------- 3. 状态分布：环形图 ---------- */
-        function initStatus() {
-            var data = (stats.status || []).map(function (s, i) {
-                return {
-                    name: s.statusLabel,
-                    value: s.cnt,
-                    itemStyle: { color: PALETTE[i % PALETTE.length] }
-                };
-            });
+    /* ================= ECharts ================= */
+    function canvasUsable() {
+        try { var c = document.createElement('canvas'); return !!(c.getContext && c.getContext('2d')); } catch (e) { return false; }
+    }
 
-            var chart = echarts.init(document.getElementById('chartStatus'));
-
-            chart.setOption({
-                tooltip: {
-                    trigger: 'item',
-                    formatter: '{b}: {c} 单 ({d}%)',
-                    backgroundColor: 'rgba(23,35,28,.92)',
-                    borderWidth: 0,
-                    textStyle: { color: '#fff', fontSize: 12 }
-                },
-                legend: {
-                    orient: 'vertical',
-                    right: 0,
-                    top: 'center',
-                    icon: 'circle',
-                    itemHeight: 8,
-                    textStyle: { color: '#4a5a51', fontSize: 12 }
-                },
-                series: [{
-                    type: 'pie',
-                    radius: ['52%', '74%'],
-                    center: ['36%', '50%'],
-                    avoidLabelOverlap: true,
-                    itemStyle: { borderColor: '#fff', borderWidth: 2 },
-                    label: { show: false },
-                    emphasis: {
-                        label: { show: true, fontSize: 14, fontWeight: 700, formatter: '{b}\n{d}%' }
-                    },
-                    data: data
-                }]
-            });
+    function safeChart(id, fn) {
+        var box = $(id);
+        if (!box) return;
+        if (typeof echarts === 'undefined' || !canvasUsable()) {
+            box.innerHTML = '<div class="empty"><div class="empty__desc">当前环境不支持 canvas 绘图，图表已跳过（表格数据不受影响）</div></div>';
+            return;
         }
-
-        /* ---------- 4. 分类营收：环形图 ---------- */
-        function initCategory() {
-            var data = (stats.category || []).map(function (c, i) {
-                return {
-                    name: c.categoryName,
-                    value: c.amount,
-                    itemStyle: { color: PALETTE[i % PALETTE.length] }
-                };
-            });
-
-            var chart = echarts.init(document.getElementById('chartCategory'));
-
-            chart.setOption({
-                tooltip: {
-                    trigger: 'item',
-                    formatter: '{b}: ¥{c} ({d}%)',
-                    backgroundColor: 'rgba(23,35,28,.92)',
-                    borderWidth: 0,
-                    textStyle: { color: '#fff', fontSize: 12 }
-                },
-                legend: {
-                    orient: 'vertical',
-                    right: 0,
-                    top: 'center',
-                    icon: 'circle',
-                    itemHeight: 8,
-                    textStyle: { color: '#4a5a51', fontSize: 12 }
-                },
-                series: [{
-                    type: 'pie',
-                    radius: ['52%', '74%'],
-                    center: ['36%', '50%'],
-                    itemStyle: { borderColor: '#fff', borderWidth: 2 },
-                    label: { show: false },
-                    emphasis: {
-                        label: { show: true, fontSize: 14, fontWeight: 700, formatter: '{b}\n¥{c}' }
-                    },
-                    data: data
-                }]
-            });
+        try { fn(); } catch (e) {
+            box.innerHTML = '<div class="empty"><div class="empty__desc">图表未能渲染：' + App.esc(e.message) + '</div></div>';
+            if (window.console) console.warn('[dashboard] ' + id, e);
         }
+    }
 
-        /* ---------- 5. 服务热销：横向条形（倒序，第一名在最上面） ---------- */
-        function initProduct() {
-            var list = (stats.productTop || []).slice().reverse();
-            var names = list.map(function (p) { return p.productName; });
-            var values = list.map(function (p) { return p.qty; });
+    var TOOLTIP = {
+        backgroundColor: 'rgba(22,33,27,.92)', borderWidth: 0,
+        textStyle: { color: '#fff', fontSize: 12 }
+    };
 
-            var chart = echarts.init(document.getElementById('chartProduct'));
-
-            chart.setOption({
-                grid: { left: 8, right: 48, top: 10, bottom: 8, containLabel: true },
-                tooltip: {
-                    trigger: 'axis',
-                    axisPointer: { type: 'shadow' },
-                    formatter: function (ps) {
-                        var p = ps[0];
-                        return p.name + '<br/>售出 ' + p.value + ' 份';
-                    },
-                    backgroundColor: 'rgba(23,35,28,.92)',
-                    borderWidth: 0,
-                    textStyle: { color: '#fff', fontSize: 12 }
-                },
-                xAxis: {
-                    type: 'value',
-                    splitLine: { lineStyle: { color: LINE_COLOR, type: 'dashed' } },
-                    axisLabel: { color: AXIS_COLOR, fontSize: 11 }
-                },
-                yAxis: {
-                    type: 'category',
-                    data: names,
-                    axisLine: { show: false },
-                    axisTick: { show: false },
-                    axisLabel: { color: '#4a5a51', fontSize: 12 }
-                },
-                series: [{
-                    type: 'bar',
-                    data: values,
-                    barMaxWidth: 16,
-                    itemStyle: {
-                        borderRadius: [0, 4, 4, 0],
-                        color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-                            { offset: 0, color: '#1c9a5c' },
-                            { offset: 1, color: '#12693f' }
+    function initTrend(daily) {
+        var dates = daily.map(function (d) { return String(d.statDate).slice(5); });
+        var orders = daily.map(function (d) { return d.orderCnt; });
+        var revenue = daily.map(function (d) { return Number(d.revenue || 0); });
+        var c = echarts.init($('chartTrend'));
+        chartInsts.push(c);
+        c.setOption({
+            color: ['#0e5a38', '#e08a00'],
+            grid: { left: 8, right: 8, top: 40, bottom: 8, containLabel: true },
+            tooltip: Object.assign({ trigger: 'axis', axisPointer: { type: 'shadow' } }, TOOLTIP),
+            legend: { data: ['订单量', '营收'], right: 0, top: 0, icon: 'roundRect', itemHeight: 8 },
+            xAxis: {
+                type: 'category', data: dates,
+                axisLine: { lineStyle: { color: GRID } }, axisTick: { show: false },
+                axisLabel: { color: AXIS, fontSize: 11, interval: Math.max(0, Math.floor(dates.length / 10) - 1) }
+            },
+            yAxis: [
+                { type: 'value', splitLine: { lineStyle: { color: GRID, type: 'dashed' } }, axisLabel: { color: AXIS, fontSize: 11 } },
+                { type: 'value', splitLine: { show: false }, axisLabel: { color: AXIS, fontSize: 11 } }
+            ],
+            series: [
+                { name: '订单量', type: 'bar', data: orders, barMaxWidth: 16, itemStyle: { borderRadius: [4, 4, 0, 0] } },
+                {
+                    name: '营收', type: 'line', yAxisIndex: 1, data: revenue, smooth: true,
+                    symbol: 'circle', symbolSize: 5, lineStyle: { width: 2.5 },
+                    areaStyle: {
+                        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                            { offset: 0, color: 'rgba(224,138,0,.22)' }, { offset: 1, color: 'rgba(224,138,0,0)' }
                         ])
-                    },
-                    label: { show: true, position: 'right', color: AXIS_COLOR, fontSize: 11 }
-                }]
-            });
-        }
+                    }
+                }
+            ]
+        });
+    }
 
-        /* ---------- 6. 两张表 ---------- */
-        var customers = stats.customerTop || [];
-        document.getElementById('customerTable').innerHTML =
-            '<thead><tr><th>顾客</th><th>订单数</th><th class="num">累计消费</th></tr></thead>' +
-            '<tbody>' + customers.map(function (c) {
-                return '<tr>' +
-                    '<td><b>' + App.esc(c.custName) + '</b>' +
-                    '<div class="text-sm text-muted mono">' + App.esc(c.phone || '') + '</div></td>' +
-                    '<td>' + c.orderCnt + '</td>' +
-                    '<td class="num"><span class="price"><span class="price__cur">¥</span>' +
-                    '<span style="font-size:14px">' + App.money(c.totalAmount) + '</span></span></td>' +
-                    '</tr>';
-            }).join('') + '</tbody>';
+    function initStatus(list) {
+        var data = list.map(function (s, i) {
+            return { name: s.statusLabel, value: s.cnt, itemStyle: { color: PALETTE[i % PALETTE.length] } };
+        });
+        var c = echarts.init($('chartStatus'));
+        chartInsts.push(c);
+        c.setOption({
+            tooltip: Object.assign({ trigger: 'item', formatter: '{b}: {c} 单 ({d}%)' }, TOOLTIP),
+            legend: { orient: 'vertical', right: 0, top: 'center', icon: 'circle', itemHeight: 8, textStyle: { color: '#47554d', fontSize: 12 } },
+            series: [{
+                type: 'pie', radius: ['52%', '74%'], center: ['36%', '50%'], avoidLabelOverlap: true,
+                itemStyle: { borderColor: '#fff', borderWidth: 2 }, label: { show: false },
+                emphasis: { label: { show: true, fontSize: 14, fontWeight: 700, formatter: '{b}\n{c} 单' } },
+                data: data
+            }]
+        });
+    }
 
-        var pending = (stats.pending || []).slice(0, 8);
-        document.getElementById('pendingTable').innerHTML =
-            '<thead><tr><th>订单号</th><th>取件码</th><th>状态</th><th>驿站</th></tr></thead>' +
-            '<tbody>' + pending.map(function (p) {
-                return '<tr>' +
-                    '<td class="mono" style="font-size:12.5px">' + App.esc(p.orderNo) + '</td>' +
-                    '<td class="mono">' + App.esc(p.pickupCode) + '</td>' +
-                    '<td>' + App.UI.statusBadge(p.status,
-                        p.status === 'SHIPPED' ? '代取中' : '待接单') + '</td>' +
-                    '<td class="text-sm text-muted">' + App.esc(p.stationName) + '</td>' +
-                    '</tr>';
-            }).join('') + '</tbody>';
-    })();
+    function initCategory(list) {
+        var data = list.map(function (s, i) {
+            return { name: s.categoryName, value: Number(s.amount || 0), itemStyle: { color: PALETTE[i % PALETTE.length] } };
+        });
+        var c = echarts.init($('chartCategory'));
+        chartInsts.push(c);
+        c.setOption({
+            tooltip: Object.assign({ trigger: 'item', formatter: '{b}: ¥{c} ({d}%)' }, TOOLTIP),
+            legend: { orient: 'vertical', right: 0, top: 'center', icon: 'circle', itemHeight: 8, textStyle: { color: '#47554d', fontSize: 12 } },
+            series: [{
+                type: 'pie', radius: ['52%', '74%'], center: ['36%', '50%'], avoidLabelOverlap: true,
+                itemStyle: { borderColor: '#fff', borderWidth: 2 }, label: { show: false },
+                emphasis: { label: { show: true, fontSize: 14, fontWeight: 700, formatter: '{b}\n¥{c}' } },
+                data: data
+            }]
+        });
+    }
+
+    function initProduct(list) {
+        var arr = list.slice().reverse();
+        var names = arr.map(function (p) { return p.productName; });
+        var values = arr.map(function (p) { return p.qty; });
+        var c = echarts.init($('chartProduct'));
+        chartInsts.push(c);
+        c.setOption({
+            grid: { left: 8, right: 48, top: 10, bottom: 8, containLabel: true },
+            tooltip: Object.assign({
+                trigger: 'axis', axisPointer: { type: 'shadow' },
+                formatter: function (ps) {
+                    var p = ps[0];
+                    var item = arr[p.dataIndex] || {};
+                    return App.esc(p.name) + '<br/>售出 ' + p.value + ' 份 · 金额 ' + App.money(item.amount);
+                }
+            }, TOOLTIP),
+            xAxis: { type: 'value', splitLine: { lineStyle: { color: GRID, type: 'dashed' } }, axisLabel: { color: AXIS, fontSize: 11 } },
+            yAxis: { type: 'category', data: names, axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: '#47554d', fontSize: 12 } },
+            series: [{
+                type: 'bar', data: values, barMaxWidth: 16,
+                itemStyle: {
+                    borderRadius: [0, 4, 4, 0],
+                    color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                        { offset: 0, color: '#18794d' }, { offset: 1, color: '#0e5a38' }
+                    ])
+                },
+                label: { show: true, position: 'right', color: AXIS, fontSize: 11 }
+            }]
+        });
+    }
+
+    var resizeTimer = null;
+    window.addEventListener('resize', function () {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+            chartInsts.forEach(function (c) { try { c.resize(); } catch (e) { /* ignore */ } });
+        }, 160);
+    });
+
+    $('btnReload').addEventListener('click', function () { load(); App.toast('已重新统计数据', 'ok'); });
+    $('btnPrint').addEventListener('click', function () { window.print(); });
+
+    load();
+})();
 </script>
-
 </body>
 </html>

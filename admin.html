@@ -3,347 +3,654 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>运营后台 · 校园快递代取</title>
+    <title>管理后台 · 校园快递代取</title>
     <meta name="robots" content="noindex,nofollow">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2312693f'/%3E%3Cpath d='M12 5l6 3.2v7.6L12 19l-6-3.2V8.2L12 5z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230e5a38'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
-
 <div id="app-nav"></div>
 
 <main>
-    <div id="denied"></div>
-
-    <div id="adminBody" style="display:none">
-
-        <div class="container page-head">
-            <nav class="crumb" aria-label="面包屑">
-                <a href="index.html">首页</a>
-                <span class="crumb__sep">/</span>
-                <a href="member.html">我的中心</a>
-                <span class="crumb__sep">/</span>
-                <span class="crumb__current">运营后台</span>
-            </nav>
-
-            <h1 class="page-head__title">运营后台</h1>
-            <p class="page-head__desc">
-                服务上架、下架和订单查看都在这里。
-            </p>
-        </div>
-
-        <section class="section--tight">
-            <div class="container">
-
-                <!-- 概览 -->
-                <div class="grid grid--4" id="kpiGrid" style="margin-bottom:22px"></div>
-
-                <!-- 服务管理 -->
-                <div class="card card--pad" style="margin-bottom:22px">
-                    <div class="row row--between" style="align-items:flex-start;flex-wrap:wrap;gap:12px">
-                        <div>
-                            <h3 class="card__title">服务管理</h3>
-                            <p class="text-sm text-muted" style="margin-top:4px">
-                                下架后前台不再展示，也下不了单；重新上架即可恢复。
-                            </p>
-                        </div>
-                        <div class="row" style="gap:8px" id="svcFilter">
-                            <button class="btn btn--ghost btn--sm is-on" data-filter="all">全部</button>
-                            <button class="btn btn--ghost btn--sm" data-filter="on">在售</button>
-                            <button class="btn btn--ghost btn--sm" data-filter="off">已下架</button>
-                        </div>
-                    </div>
-
-                    <div id="localNote" class="note note--info" style="display:none;margin-top:16px"></div>
-
-                    <div class="table-wrap" style="margin-top:16px">
-                        <table class="table" id="svcTable"></table>
-                    </div>
-                </div>
-
-                <!-- 订单 -->
-                <div class="card card--pad">
-                    <div class="row row--between">
-                        <h3 class="card__title">最近订单</h3>
-                        <a class="text-sm" href="dashboard.html">看数据看板 →</a>
-                    </div>
-                    <div class="table-wrap" style="margin-top:14px">
-                        <table class="table" id="orderTable"></table>
-                    </div>
-                    <p class="text-sm text-muted" style="margin-top:14px">
-                        订单状态由代取流程推进，后台这里只做查看。
-                    </p>
-                </div>
-
-                <!-- 站点设置 -->
-                <div class="card card--pad" style="margin-top:22px">
-                    <h3 class="card__title">站点设置</h3>
-                    <p class="text-sm text-muted" style="margin-top:4px">
-                        站点名称、对外地址、后台入口开关都在 <code class="mono">assets/js/config.js</code> 里，
-                        改完刷新页面就生效。
-                    </p>
-                    <div id="siteInfo" class="stack" style="gap:10px;margin-top:16px"></div>
-                </div>
-
+    <div class="container">
+        <div class="page-head">
+            <div class="breadcrumb">
+                <a href="index.html">首页</a><span>/</span><span>管理后台</span>
             </div>
-        </section>
+            <h1>管理后台</h1>
+            <p id="adminDesc">服务项目维护、顾客查询与订单处理。</p>
+        </div>
     </div>
+
+    <section class="section--tight" style="padding-top:14px">
+        <div class="container">
+            <!-- 权限说明 -->
+            <div class="card card--pad mb-3" id="permNote" style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap"></div>
+
+            <!-- 概览指标 -->
+            <div class="kpi-grid mb-3" id="kpiGrid"></div>
+
+            <!-- 功能标签页 -->
+            <div class="tabs" id="adminTabs">
+                <button class="tab is-active" type="button" data-tab="services">服务项目</button>
+                <button class="tab" type="button" data-tab="customers">顾客查询</button>
+                <button class="tab hidden" type="button" data-tab="users" id="tabBtnUsers">用户管理</button>
+            </div>
+
+            <!-- ============ 服务项目 ============ -->
+            <div id="panelServices">
+                <div class="toolbar">
+                    <div class="field field--grow">
+                        <label class="field__label" for="pKeyword">名称 / 编码</label>
+                        <input class="input" id="pKeyword" placeholder="输入服务名称或编号，支持模糊查询">
+                    </div>
+                    <div class="field" style="min-width:150px">
+                        <label class="field__label" for="pCategory">分类</label>
+                        <select class="select" id="pCategory"><option value="">全部分类</option></select>
+                    </div>
+                    <div class="field" style="min-width:130px">
+                        <label class="field__label" for="pStatus">状态</label>
+                        <select class="select" id="pStatus">
+                            <option value="">全部状态</option>
+                            <option value="ON_SALE">在售</option>
+                            <option value="OFF_SALE">已下架</option>
+                        </select>
+                    </div>
+                    <div class="row" style="gap:8px">
+                        <button class="btn btn--primary" id="btnSearchProduct" type="button">查询</button>
+                        <button class="btn btn--ghost" id="btnResetProduct" type="button">重置</button>
+                        <button class="btn btn--accent" id="btnAddProduct" type="button">＋ 新增服务</button>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel__head">
+                        <h3>服务项目列表</h3>
+                        <span class="small muted" id="productSummary"></span>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="table" id="productTable"></table>
+                    </div>
+                </div>
+                <div class="pager" id="productPager"></div>
+                <p class="tiny muted mt-3" style="line-height:1.8">
+                    规则：删除前系统会检查是否存在包含该服务的未完成订单（待支付 / 待接单 / 代取中），存在则禁止删除并提示改为下架；库存为 0 时前台显示「已售罄」并禁止下单；下单扣库存、取消回补库存。
+                </p>
+            </div>
+
+            <!-- ============ 顾客查询 ============ -->
+            <div id="panelCustomers" class="hidden">
+                <div class="toolbar">
+                    <div class="field field--grow">
+                        <label class="field__label" for="cKeyword">顾客关键词</label>
+                        <input class="input" id="cKeyword" placeholder="顾客姓名 / 手机号 / 登录账号">
+                    </div>
+                    <div class="row" style="gap:8px">
+                        <button class="btn btn--primary" id="btnSearchCustomer" type="button">查询</button>
+                        <button class="btn btn--ghost" id="btnResetCustomer" type="button">重置</button>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel__head">
+                        <h3>顾客信息与消费汇总</h3>
+                        <span class="small muted" id="customerSummary"></span>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="table" id="customerTable"></table>
+                    </div>
+                </div>
+                <div class="pager" id="customerPager"></div>
+            </div>
+
+            <!-- ============ 用户管理（仅超级管理员） ============ -->
+            <div id="panelUsers" class="hidden">
+                <div class="toolbar">
+                    <div class="field field--grow">
+                        <label class="field__label" for="uKeyword">账号 / 姓名 / 手机号</label>
+                        <input class="input" id="uKeyword" placeholder="输入账号、姓名或手机号">
+                    </div>
+                    <div class="field" style="min-width:160px">
+                        <label class="field__label" for="uRoleFilter">角色</label>
+                        <select class="select" id="uRoleFilter"><option value="">全部角色</option></select>
+                    </div>
+                    <div class="row" style="gap:8px">
+                        <button class="btn btn--primary" id="btnSearchUser" type="button">查询</button>
+                        <button class="btn btn--ghost" id="btnResetUser" type="button">重置</button>
+                        <button class="btn btn--accent" id="btnAddUser" type="button">＋ 新增用户</button>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel__head">
+                        <h3>系统用户与角色</h3>
+                        <span class="small muted" id="userSummary"></span>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="table" id="userTable"></table>
+                    </div>
+                </div>
+                <div class="pager" id="userPager"></div>
+                <p class="tiny muted mt-3" style="line-height:1.8">
+                    规则：内置规则保护——不能修改自己的角色或状态；系统至少保留一个可用的超级管理员；重置口令后默认口令为 <span class="mono">Campus@2026</span>；启用账号会同时清除登录失败次数与锁定时间。
+                </p>
+            </div>
+        </div>
+    </section>
 </main>
 
 <div id="app-footer"></div>
 
-<script src="assets/js/config.js"></script>
-<script src="assets/js/data.js"></script>
+<script src="assets/js/api.js"></script>
 <script src="assets/js/app.js"></script>
 <script>
-    /* ==========================================================================
-       运营后台
-       --------------------------------------------------------------------------
-       页面只做三件事：概览数字、服务上下架、订单查看。
+(function () {
+    if (!App.guard(['SUPER_ADMIN', 'ADMIN'])) return;
 
-       上下架改的是 App.Catalog 里那份本地状态表（键是商品编码），
-       前台各页面读的是同一份数据，所以改完立刻生效，刷新也还在。
-       接后端时把 App.Catalog.setStatus 内部换成 PUT /api/products/{id}/status 即可，
-       这个页面一行都不用改。
+    var isSuper = API.isSuper();
+    var user = API.user() || {};
+    App.mount('admin');
 
-       要加新模块（比如顾客管理、优惠券）：
-         1) 在 main 里加一个 <div class="card">；
-         2) 写一个 renderXxx() 往里面填内容；
-         3) 在最后那个 init() 里调一次。
-       ========================================================================== */
-    (function () {
-        App.Layout.mount('member');
+    function $(id) { return document.getElementById(id); }
+    function esc(v) { return App.esc(v); }
 
-        /* ---------- 门禁 ---------- */
-        var denied = !App.Auth.requireAdmin(function (reason) {
-            var guest = reason === 'guest';
-            document.getElementById('denied').innerHTML =
-                '<div class="container" style="padding:80px 0">' +
-                '<div class="empty">' +
-                '<div class="empty__title">' +
-                (guest ? '请先登录' : '这个页面需要管理账号') + '</div>' +
-                '<div class="empty__desc">运营后台只对管理账号开放。' +
-                '如果你只是想看看网站，回 <a href="index.html">首页</a> 就可以。</div>' +
-                '<a class="btn btn--primary" href="login.html?redirect=admin.html" ' +
-                'style="margin-top:18px">' + (guest ? '去登录' : '换个账号登录') + '</a>' +
-                '</div></div>';
-        });
-        if (denied) return;
+    /* ================= 权限说明 ================= */
+    (function renderPermNote() {
+        var html;
+        if (isSuper) {
+            html = '<span class="badge badge--accent" style="flex:none;margin-top:2px">超级管理员</span>' +
+                '<div style="flex:1;min-width:220px">' +
+                '<div style="font-weight:700;font-size:15px">' + esc(user.realName || user.username) + '，你拥有系统全部权限</div>' +
+                '<p class="small muted" style="margin-top:4px;line-height:1.75">用户与角色管理（新增用户、调整角色、启用 / 禁用、重置口令）、服务项目维护、订单处理、顾客信息查询、统计报表与数据导出。</p>' +
+                '</div>' +
+                '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+                '<a class="btn btn--primary btn--sm" href="dashboard.html">进入数据看板</a>' +
+                '<button class="btn btn--ghost btn--sm" id="btnExport" type="button">导出站点数据</button>' +
+                '</div>';
+        } else {
+            html = '<span class="badge badge--brand" style="flex:none;margin-top:2px">普通管理员</span>' +
+                '<div style="flex:1;min-width:220px">' +
+                '<div style="font-weight:700;font-size:15px">' + esc(user.realName || user.username) + '，你负责日常业务处理</div>' +
+                '<p class="small muted" style="margin-top:4px;line-height:1.75">可进行服务项目维护（新增 / 修改 / 上下架 / 删除保护）、订单处理（<a href="orders.html">订单管理</a>：接单、确认送达、取消）与顾客信息查询。' +
+                '<b>无用户与角色管理、统计报表、数据导出权限</b>，这些功能仅对超级管理员开放。</p>' +
+                '</div>';
+        }
+        $('permNote').innerHTML = html;
 
-        document.getElementById('adminBody').style.display = '';
+        var ex = $('btnExport');
+        if (ex) {
+            ex.addEventListener('click', function () {
+                ex.disabled = true;
+                fetch('/api/export/site-data', { headers: { 'Authorization': 'Bearer ' + API.token() } })
+                    .then(function (r) {
+                        if (r.status === 403) throw new Error('无权限导出数据');
+                        if (!r.ok) throw new Error('导出失败（HTTP ' + r.status + '）');
+                        return r.text();
+                    })
+                    .then(function (txt) {
+                        var blob = new Blob([txt], { type: 'application/json;charset=utf-8' });
+                        var a = document.createElement('a');
+                        a.href = URL.createObjectURL(blob);
+                        a.download = 'shop-site-data.json';
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+                        App.toast('站点数据已开始下载', 'ok');
+                    })
+                    .catch(function (e) { App.toast(e.message, 'err'); })
+                    .finally(function () { ex.disabled = false; });
+            });
+        }
+    })();
 
-        var CATS = {};
-        (App.DB.categories || []).forEach(function (c) { CATS[c.id] = c.categoryName; });
+    /* ================= 概览指标 ================= */
+    function kpi(iconName, label, value, unit, hint, cls) {
+        return '<div class="kpi ' + (cls || '') + '">' +
+            '<div class="kpi__label">' + App.icon(iconName, 15) + label + '</div>' +
+            '<div class="kpi__value">' + value + (unit ? '<small>' + unit + '</small>' : '') + '</div>' +
+            '<div class="kpi__hint">' + hint + '</div></div>';
+    }
 
-        /* ================= 概览 ================= */
-        function renderKpi() {
-            var ov = (App.DB.stats || {}).overview || {};
-            var all = App.Catalog.all();
-            var onSale = all.filter(function (p) { return p.status === 'ON_SALE'; }).length;
+    API.get('/api/stats/public').then(function (s) {
+        $('kpiGrid').innerHTML =
+            kpi('box', '订单总量', s.totalOrders, '单', '全部历史订单') +
+            kpi('clock', '今日订单', s.todayOrders, '单', '今天新建的订单') +
+            kpi('users', '注册顾客', s.customerCount, '人', '已建档顾客数') +
+            kpi('truck', '在售服务', s.serviceCount, '项', '完成率 ' + s.finishRate + '%', 'kpi--brand');
+    }).catch(function () {
+        $('kpiGrid').innerHTML = '<div class="card card--pad muted">概览数据加载失败</div>';
+    });
 
-            document.getElementById('kpiGrid').innerHTML = [
-                ['在售服务', onSale + ' / ' + all.length, '项'],
-                ['订单总量', ov.totalOrders || 0, '单'],
-                ['待处理', ov.pendingTaskCount || 0, '单'],
-                ['今日订单', ov.todayOrders || 0, '单']
-            ].map(function (k) {
-                return '<div class="kpi">' +
-                    '<div class="kpi__label">' + App.esc(k[0]) + '</div>' +
-                    '<div class="kpi__value">' + k[1] +
-                    '<small>' + App.esc(k[2]) + '</small></div>' +
-                    '</div>';
+    /* ================= 公共：角色字典 ================= */
+    var ROLES = [];
+    var ROLE_BADGE = {
+        SUPER_ADMIN: { t: '超级管理员', c: 'accent' },
+        ADMIN: { t: '普通管理员', c: 'brand' },
+        CUSTOMER: { t: '顾客', c: 'line' }
+    };
+
+    /* ================= 服务项目 ================= */
+    var CATS = [];
+    var pState = { keyword: '', categoryId: '', status: '', page: 1, size: 10, map: {} };
+
+    function loadCategories() {
+        return API.get('/api/categories').then(function (list) {
+            CATS = list || [];
+            var opts = CATS.map(function (c) {
+                return '<option value="' + c.id + '">' + esc(c.categoryName) + '</option>';
             }).join('');
-        }
+            $('pCategory').innerHTML = '<option value="">全部分类</option>' + opts;
+        }).catch(function () { /* 静默 */ });
+    }
 
-        /* ================= 服务管理 ================= */
-        var filter = 'all';
+    function loadProducts() {
+        var qs = ['includeAddon=true', 'page=' + pState.page, 'size=' + pState.size];
+        if (pState.keyword) qs.push('keyword=' + encodeURIComponent(pState.keyword));
+        if (pState.categoryId) qs.push('categoryId=' + encodeURIComponent(pState.categoryId));
+        if (pState.status) qs.push('status=' + encodeURIComponent(pState.status));
 
-        function renderLocalNote() {
-            var n = App.Catalog.changedCount();
-            var box = document.getElementById('localNote');
-
-            if (!n) {
-                box.style.display = 'none';
-                return;
-            }
-            box.style.display = '';
-            box.innerHTML =
-                '<span>本机有 ' + n + ' 项上下架改动（存在浏览器里，换台电脑打开还是导出时的状态）。' +
-                '<button class="btn btn--ghost btn--sm" id="btnReset" style="margin-left:8px">恢复导出时的状态</button>' +
-                '</span>';
-
-            document.getElementById('btnReset').addEventListener('click', function () {
-                App.Catalog.reset();
-                renderKpi();
-                renderServices();
-                renderLocalNote();
-                App.UI.toast('已恢复成数据导出时的状态', 'ok');
-            });
-        }
-
-        function renderServices() {
-            var list = App.Catalog.all().slice();
-
-            if (filter === 'on') {
-                list = list.filter(function (p) { return p.status === 'ON_SALE'; });
-            } else if (filter === 'off') {
-                list = list.filter(function (p) { return p.status !== 'ON_SALE'; });
-            }
-
-            /* 在售的排前面，同状态内按编码，方便对着价目表核对 */
-            list.sort(function (a, b) {
-                if (a.status !== b.status) return a.status === 'ON_SALE' ? -1 : 1;
-                return a.productCode < b.productCode ? -1 : 1;
-            });
+        $('productTable').innerHTML = '<tbody><tr><td style="padding:28px" class="muted">加载中…</td></tr></tbody>';
+        API.get('/api/products?' + qs.join('&')).then(function (d) {
+            var list = d.list || [];
+            pState.map = {};
+            list.forEach(function (p) { pState.map[p.id] = p; });
 
             var head = '<thead><tr>' +
-                '<th>服务</th><th>分类</th><th class="num">价格</th>' +
-                '<th>状态</th><th class="num">销量</th><th class="num">操作</th>' +
-                '</tr></thead>';
+                '<th>服务名称 / 编码</th><th>分类</th><th class="num">单价</th><th class="num">库存</th>' +
+                '<th class="num">销量</th><th>状态</th><th class="num">操作</th></tr></thead>';
 
             if (!list.length) {
-                document.getElementById('svcTable').innerHTML = head +
-                    '<tbody><tr><td colspan="6" class="text-muted">这个筛选下没有服务</td></tr></tbody>';
+                $('productTable').innerHTML = head + '<tbody><tr><td colspan="7"><div class="empty"><div class="empty__title">没有符合条件的服务</div><div class="empty__desc">换个关键词或清空筛选条件</div></div></td></tr></tbody>';
+                $('productPager').innerHTML = '';
+                $('productSummary').textContent = '共 0 项';
                 return;
             }
 
             var rows = list.map(function (p) {
                 var on = p.status === 'ON_SALE';
-                return '<tr class="' + (on ? '' : 'is-off') + '">' +
-                    '<td>' +
-                    '<b>' + App.esc(p.productName) + '</b>' +
-                    '<div class="text-sm text-muted mono">' + App.esc(p.productCode) + '</div>' +
-                    '</td>' +
-                    '<td class="text-sm">' + App.esc(CATS[p.categoryId] || p.categoryName || '—') + '</td>' +
-                    '<td class="num">¥' + App.money(p.price) + ' / ' + App.esc(p.unit || '件') + '</td>' +
-                    '<td>' + (on
-                        ? '<span class="badge badge--brand">在售</span>'
-                        : '<span class="badge">已下架</span>') + '</td>' +
+                var stockTxt = p.stock > 0 ? p.stock : '<span style="color:var(--danger);font-weight:700">0</span>';
+                return '<tr>' +
+                    '<td><b>' + esc(p.productName) + '</b>' +
+                    (p.isAddon === 1 ? ' <span class="badge badge--accent">加购项</span>' : '') +
+                    '<span class="sub"><span class="mono">' + esc(p.productCode) + '</span> · ' + esc(p.serviceSpec || p.description || '—') + '</span></td>' +
+                    '<td class="small">' + esc(p.categoryName || '—') + '</td>' +
+                    '<td class="num">' + App.money(p.price) + '<span class="sub">/ ' + esc(p.unit || '件') + '</span></td>' +
+                    '<td class="num">' + stockTxt + (p.stock <= 0 ? '<span class="sub">已售罄</span>' : '') + '</td>' +
                     '<td class="num">' + (p.salesCount || 0) + '</td>' +
-                    '<td class="num">' +
-                    '<button class="btn btn--sm ' + (on ? 'btn--ghost' : 'btn--primary') +
-                    '" data-toggle="' + p.id + '">' + (on ? '下架' : '上架') + '</button>' +
-                    '</td>' +
-                    '</tr>';
+                    '<td>' + (on ? '<span class="badge badge--brand">在售</span>' : '<span class="badge badge--cancel">已下架</span>') + '</td>' +
+                    '<td class="num"><div class="cell-actions">' +
+                    '<button class="btn btn--ghost btn--sm" data-pact="edit" data-id="' + p.id + '">编辑</button>' +
+                    '<button class="btn ' + (on ? 'btn--ghost' : 'btn--primary') + ' btn--sm" data-pact="toggle" data-id="' + p.id + '">' + (on ? '下架' : '上架') + '</button>' +
+                    '<button class="btn btn--danger btn--sm" data-pact="del" data-id="' + p.id + '">删除</button>' +
+                    '</div></td></tr>';
             }).join('');
+            $('productTable').innerHTML = head + '<tbody>' + rows + '</tbody>';
+            $('productSummary').textContent = '共 ' + d.total + ' 项（含加购项）';
+            App.pager($('productPager'), d, function (p) { pState.page = p; loadProducts(); });
+        }).catch(function (e) {
+            $('productTable').innerHTML = '<tbody><tr><td style="padding:28px" class="muted">加载失败：' + esc(e.message) + '</td></tr></tbody>';
+        });
+    }
 
-            document.getElementById('svcTable').innerHTML = head + '<tbody>' + rows + '</tbody>';
-        }
+    function openProductModal(p) {
+        var editing = !!p;
+        var catOpts = CATS.map(function (c) {
+            return '<option value="' + c.id + '"' + (p && p.categoryId === c.id ? ' selected' : '') + '>' + esc(c.categoryName) + '</option>';
+        }).join('');
+        var body =
+            '<div class="form-grid">' +
+            '<div class="field"><label class="field__label">服务编码<span class="req">*</span></label>' +
+            '<input class="input" id="pfCode" maxlength="50" value="' + (p ? esc(p.productCode) : '') + '" placeholder="例如 S041"></div>' +
+            '<div class="field"><label class="field__label">服务名称<span class="req">*</span></label>' +
+            '<input class="input" id="pfName" maxlength="100" value="' + (p ? esc(p.productName) : '') + '" placeholder="例如 小件代取·夜间时段"></div>' +
+            '<div class="field"><label class="field__label">所属分类<span class="req">*</span></label>' +
+            '<select class="select" id="pfCategory">' + catOpts + '</select></div>' +
+            '<div class="field"><label class="field__label">单价（元）<span class="req">*</span></label>' +
+            '<input class="input" id="pfPrice" type="number" min="0.01" step="0.01" value="' + (p ? p.price : '') + '"></div>' +
+            '<div class="field"><label class="field__label">计价单位<span class="req">*</span></label>' +
+            '<input class="input" id="pfUnit" maxlength="10" value="' + (p ? esc(p.unit) : '件') + '" placeholder="件 / 单 / 次"></div>' +
+            '<div class="field"><label class="field__label">今日可接单量（库存）</label>' +
+            '<input class="input" id="pfStock" type="number" min="0" step="1" value="' + (p ? p.stock : 50) + '"></div>' +
+            '<div class="field span-2"><label class="field__label">规格说明</label>' +
+            '<input class="input" id="pfSpec" maxlength="200" value="' + (p ? esc(p.serviceSpec || '') : '') + '" placeholder="例如 3kg 以内，当日 21:00 前送达"></div>' +
+            '<div class="field span-2"><label class="field__label">图片地址（URL，可选）</label>' +
+            '<input class="input" id="pfImage" maxlength="255" value="' + (p ? esc(p.imageUrl || '') : '') + '" placeholder="https://... 只存地址，不做文件上传"></div>' +
+            '<div class="field span-2"><label class="field__label">服务详情描述</label>' +
+            '<textarea class="textarea" id="pfDesc" maxlength="500" placeholder="面向顾客展示的详细说明">' + (p ? esc(p.description || '') : '') + '</textarea></div>' +
+            '<div class="field"><label class="field__label">上架状态</label>' +
+            '<select class="select" id="pfStatus">' +
+            '<option value="ON_SALE"' + (!p || p.status === 'ON_SALE' ? ' selected' : '') + '>在售（ON_SALE）</option>' +
+            '<option value="OFF_SALE"' + (p && p.status === 'OFF_SALE' ? ' selected' : '') + '>已下架（OFF_SALE）</option>' +
+            '</select></div>' +
+            '<div class="field"><label class="field__label">服务类型</label>' +
+            '<select class="select" id="pfAddon">' +
+            '<option value="0"' + (!p || p.isAddon !== 1 ? ' selected' : '') + '>主服务（服务大厅展示）</option>' +
+            '<option value="1"' + (p && p.isAddon === 1 ? ' selected' : '') + '>加购项（上楼 / 加急 / 保价）</option>' +
+            '</select></div>' +
+            '</div><div class="field__error mt-2" id="pfErr"></div>';
 
-        /* 上下架按钮：事件委托绑一次，表格重绘也不用重新绑 */
-        document.getElementById('svcTable').addEventListener('click', function (e) {
-            var btn = e.target.closest('[data-toggle]');
-            if (!btn) return;
+        var m = App.modal({
+            title: editing ? '编辑服务项目' : '新增服务项目',
+            wide: true,
+            body: body,
+            foot: '<button class="btn btn--ghost" type="button" data-close>取消</button>' +
+                '<button class="btn btn--primary" type="button" data-save>' + (editing ? '保存修改' : '确认新增') + '</button>'
+        });
+        App.qs('[data-close]', m.el).addEventListener('click', m.close);
+        App.qs('[data-save]', m.el).addEventListener('click', function () {
+            var err = App.qs('#pfErr', m.el);
+            err.textContent = '';
+            var payload = {
+                productCode: App.qs('#pfCode', m.el).value.trim(),
+                productName: App.qs('#pfName', m.el).value.trim(),
+                categoryId: Number(App.qs('#pfCategory', m.el).value),
+                price: Number(App.qs('#pfPrice', m.el).value),
+                unit: App.qs('#pfUnit', m.el).value.trim(),
+                stock: Number(App.qs('#pfStock', m.el).value || 0),
+                serviceSpec: App.qs('#pfSpec', m.el).value.trim(),
+                imageUrl: App.qs('#pfImage', m.el).value.trim(),
+                description: App.qs('#pfDesc', m.el).value.trim(),
+                status: App.qs('#pfStatus', m.el).value,
+                isAddon: Number(App.qs('#pfAddon', m.el).value)
+            };
+            if (!payload.productCode) { err.textContent = '请填写服务编码'; return; }
+            if (!payload.productName) { err.textContent = '请填写服务名称'; return; }
+            if (!payload.categoryId) { err.textContent = '请选择所属分类'; return; }
+            if (!(payload.price > 0)) { err.textContent = '单价必须大于 0'; return; }
+            if (!payload.unit) { err.textContent = '请填写计价单位'; return; }
+            if (payload.stock < 0) { err.textContent = '库存不能为负数'; return; }
 
-            var id = Number(btn.dataset.toggle);
-            var p = App.Catalog.find(id);
+            var btn = this;
+            btn.disabled = true;
+            var req = editing
+                ? API.put('/api/products/' + p.id, payload)
+                : API.post('/api/products', payload);
+            req.then(function () {
+                m.close();
+                App.toast(editing ? '服务项目已更新' : '服务项目已新增', 'ok');
+                loadProducts();
+            }).catch(function (e) {
+                err.textContent = e.message;
+                btn.disabled = false;
+            });
+        });
+    }
+
+    $('productTable').addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-pact]');
+        if (!btn) return;
+        var act = btn.getAttribute('data-pact');
+        var id = Number(btn.getAttribute('data-id'));
+        var p = pState.map[id];
+
+        if (act === 'edit') {
+            openProductModal(p);
+        } else if (act === 'toggle') {
             if (!p) return;
-
             var next = p.status === 'ON_SALE' ? 'OFF_SALE' : 'ON_SALE';
-            var res = App.Catalog.setStatus(id, next);
-            if (!res.ok) {
-                App.UI.toast(res.msg, 'err');
-                return;
-            }
-
-            App.UI.toast(p.productName + (next === 'ON_SALE' ? ' 已上架' : ' 已下架'), 'ok');
-            renderKpi();
-            renderServices();
-            renderLocalNote();
-        });
-
-        document.getElementById('svcFilter').addEventListener('click', function (e) {
-            var btn = e.target.closest('[data-filter]');
-            if (!btn) return;
-
-            filter = btn.dataset.filter;
-            Array.prototype.forEach.call(this.children, function (b) {
-                b.classList.toggle('is-on', b === btn);
+            btn.disabled = true;
+            API.patch('/api/products/' + id + '/status?status=' + next).then(function () {
+                App.toast(p.productName + (next === 'ON_SALE' ? ' 已上架' : ' 已下架'), 'ok');
+                loadProducts();
+            }).catch(function (e) { App.toast(e.message, 'err'); btn.disabled = false; });
+        } else if (act === 'del') {
+            if (!p) return;
+            App.confirm('确定删除「' + p.productName + '」吗？若存在包含该服务的未完成订单（待支付 / 待接单 / 代取中），系统会拒绝删除并提示改为下架。', '删除', true).then(function (ok) {
+                if (!ok) return;
+                API.del('/api/products/' + id).then(function () {
+                    App.toast('已删除「' + p.productName + '」', 'ok');
+                    loadProducts();
+                }).catch(function (e) {
+                    App.toast(e.message, 'err');
+                });
             });
-            renderServices();
-        });
+        }
+    });
 
-        /* ================= 最近订单 ================= */
-        function renderOrders() {
-            var list = (App.DB.orders || []).slice(0, 10);
+    $('btnSearchProduct').addEventListener('click', function () {
+        pState.keyword = $('pKeyword').value.trim();
+        pState.categoryId = $('pCategory').value;
+        pState.status = $('pStatus').value;
+        pState.page = 1;
+        loadProducts();
+    });
+    $('btnResetProduct').addEventListener('click', function () {
+        $('pKeyword').value = ''; $('pCategory').value = ''; $('pStatus').value = '';
+        pState.keyword = ''; pState.categoryId = ''; pState.status = ''; pState.page = 1;
+        loadProducts();
+    });
+    $('pKeyword').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('btnSearchProduct').click(); } });
+    $('btnAddProduct').addEventListener('click', function () { openProductModal(null); });
 
-            var head = '<thead><tr>' +
-                '<th>订单号</th><th>顾客</th><th>取件码</th><th>驿站</th>' +
-                '<th class="num">金额</th><th>状态</th>' +
-                '</tr></thead>';
+    /* ================= 顾客查询 ================= */
+    var cState = { keyword: '', page: 1, size: 8 };
+    var cLoaded = false;
 
+    function loadCustomers() {
+        var qs = 'page=' + cState.page + '&size=' + cState.size + (cState.keyword ? '&keyword=' + encodeURIComponent(cState.keyword) : '');
+        $('customerTable').innerHTML = '<tbody><tr><td style="padding:28px" class="muted">加载中…</td></tr></tbody>';
+        API.get('/api/customers?' + qs).then(function (d) {
+            var list = d.list || [];
+            var head = '<thead><tr><th>顾客</th><th>手机号</th><th>收货地址</th><th class="num">下单次数</th><th class="num">累计消费</th><th>最近下单</th><th class="num">操作</th></tr></thead>';
             if (!list.length) {
-                document.getElementById('orderTable').innerHTML = head +
-                    '<tbody><tr><td colspan="6" class="text-muted">还没有订单</td></tr></tbody>';
+                $('customerTable').innerHTML = head + '<tbody><tr><td colspan="7"><div class="empty"><div class="empty__title">没有找到顾客</div><div class="empty__desc">换个姓名、手机号或账号再试</div></div></td></tr></tbody>';
+                $('customerPager').innerHTML = '';
+                $('customerSummary').textContent = '共 0 位';
                 return;
             }
+            $('customerTable').innerHTML = head + '<tbody>' + list.map(function (c) {
+                return '<tr>' +
+                    '<td><b>' + esc(c.custName || '—') + '</b><span class="sub mono">' + esc(c.username || '') + '</span></td>' +
+                    '<td class="mono">' + esc(c.phone || '—') + '</td>' +
+                    '<td class="small">' + esc(c.address || '—') + '</td>' +
+                    '<td class="num">' + c.orderCnt + '</td>' +
+                    '<td class="num"><strong>' + App.money(c.totalAmount) + '</strong></td>' +
+                    '<td class="small muted">' + App.dt(c.lastOrderTime) + '</td>' +
+                    '<td class="num"><a class="btn btn--ghost btn--sm" href="orders.html?keyword=' + encodeURIComponent(c.phone || c.custName || '') + '">查看订单</a></td>' +
+                    '</tr>';
+            }).join('') + '</tbody>';
+            $('customerSummary').textContent = '共 ' + d.total + ' 位顾客';
+            App.pager($('customerPager'), d, function (p) { cState.page = p; loadCustomers(); });
+        }).catch(function (e) {
+            $('customerTable').innerHTML = '<tbody><tr><td style="padding:28px" class="muted">加载失败：' + esc(e.message) + '</td></tr></tbody>';
+        });
+    }
 
-            document.getElementById('orderTable').innerHTML = head + '<tbody>' +
-                list.map(function (o) {
-                    return '<tr>' +
-                        '<td><a class="mono" style="font-size:12.5px" href="order-detail.html?no=' +
-                        encodeURIComponent(o.orderNo) + '">' + App.esc(o.orderNo) + '</a></td>' +
-                        '<td class="text-sm">' + App.esc(o.custName || '—') + '</td>' +
-                        '<td class="mono text-sm">' + App.esc(o.pickupCode || '—') + '</td>' +
-                        '<td class="text-sm text-muted">' + App.esc(o.stationName || '—') + '</td>' +
-                        '<td class="num">¥' + App.money(o.totalAmount) + '</td>' +
-                        '<td>' + App.UI.statusBadge(o.status, o.statusText) + '</td>' +
-                        '</tr>';
-                }).join('') + '</tbody>';
-        }
+    $('btnSearchCustomer').addEventListener('click', function () {
+        cState.keyword = $('cKeyword').value.trim(); cState.page = 1; loadCustomers();
+    });
+    $('btnResetCustomer').addEventListener('click', function () {
+        $('cKeyword').value = ''; cState.keyword = ''; cState.page = 1; loadCustomers();
+    });
+    $('cKeyword').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('btnSearchCustomer').click(); } });
 
-        /* ================= 站点设置 ================= */
-        function renderSite() {
-            var url = App.siteUrl();
-            var shown = url
-                ? url.replace(/^https?:\/\//, '').replace(/\/+$/, '')
-                : '本地文件打开，暂无线上地址';
-            var rows = [
-                ['站点名称', App.CFG.siteName],
-                ['对外地址', shown],
-                ['后台入口', App.CFG.showAdminEntry ? '公开显示' : '仅在管理账号登录后显示'],
-                ['入口文件', App.CFG.adminEntry]
-            ];
+    /* ================= 用户管理（仅超级管理员） ================= */
+    var uState = { keyword: '', roleCode: '', page: 1, size: 10, map: {} };
+    var uLoaded = false;
 
-            document.getElementById('siteInfo').innerHTML = rows.map(function (r) {
-                return '<div class="summary-row">' +
-                    '<span>' + App.esc(r[0]) + '</span>' +
-                    '<span class="summary-row__val mono" style="font-size:13px">' +
-                    App.esc(r[1] || '—') + '</span>' +
-                    '</div>';
-            }).join('') +
-                '<div class="row" style="gap:8px;margin-top:6px">' +
-                '<button class="btn btn--ghost btn--sm" id="btnCopyUrl">复制当前地址</button>' +
-                '</div>' +
-                '<p class="text-sm text-muted" style="margin-top:10px;line-height:1.8">' +
-                '地址显示的是浏览器里实际的域名：换服务器或绑自己的域名后，这里会自动跟着变，不用改代码。' +
-                '</p>';
+    function loadRoles() {
+        return API.get('/api/roles').then(function (list) {
+            ROLES = list || [];
+            var opts = ROLES.map(function (r) {
+                return '<option value="' + esc(r.roleCode) + '">' + esc(r.roleName) + '</option>';
+            }).join('');
+            $('uRoleFilter').innerHTML = '<option value="">全部角色</option>' + opts;
+        });
+    }
 
-            document.getElementById('btnCopyUrl').addEventListener('click', function () {
-                if (!url) {
-                    App.UI.toast('本地文件方式打开，没有可复制的线上地址', 'err');
-                    return;
-                }
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(url).then(function () {
-                        App.UI.toast('地址已复制', 'ok');
-                    }, function () {
-                        App.UI.toast('复制失败，手动选中吧', 'err');
-                    });
-                } else {
-                    App.UI.toast('当前环境不支持一键复制，手动选中即可', 'err');
-                }
+    function loadUsers() {
+        var qs = ['page=' + uState.page, 'size=' + uState.size];
+        if (uState.keyword) qs.push('keyword=' + encodeURIComponent(uState.keyword));
+        if (uState.roleCode) qs.push('roleCode=' + encodeURIComponent(uState.roleCode));
+
+        $('userTable').innerHTML = '<tbody><tr><td style="padding:28px" class="muted">加载中…</td></tr></tbody>';
+        API.get('/api/users?' + qs.join('&')).then(function (d) {
+            var list = d.list || [];
+            uState.map = {};
+            list.forEach(function (u) { uState.map[u.id] = u; });
+            var head = '<thead><tr><th>账号</th><th>姓名</th><th>手机号</th><th>角色</th><th>状态</th><th>最近登录</th><th class="num">操作</th></tr></thead>';
+            if (!list.length) {
+                $('userTable').innerHTML = head + '<tbody><tr><td colspan="7"><div class="empty"><div class="empty__title">没有找到用户</div><div class="empty__desc">换个关键词或角色再试</div></div></td></tr></tbody>';
+                $('userPager').innerHTML = '';
+                $('userSummary').textContent = '共 0 人';
+                return;
+            }
+            $('userTable').innerHTML = head + '<tbody>' + list.map(function (u) {
+                var rb = ROLE_BADGE[u.roleCode] || { t: u.roleName || u.roleCode, c: 'line' };
+                var active = u.status === 'ACTIVE';
+                var locked = !!u.lockTime;
+                var isSelf = u.id === user.userId;
+                return '<tr>' +
+                    '<td><b class="mono">' + esc(u.username) + '</b>' + (isSelf ? ' <span class="badge badge--line">当前登录</span>' : '') + '</td>' +
+                    '<td>' + esc(u.realName || '—') + '</td>' +
+                    '<td class="mono">' + esc(u.phone || '—') + '</td>' +
+                    '<td><span class="badge badge--' + rb.c + '">' + esc(u.roleName || rb.t) + '</span></td>' +
+                    '<td>' + (active ? '<span class="badge badge--done">启用</span>' : '<span class="badge badge--cancel">禁用</span>') +
+                    (locked ? ' <span class="badge badge--accent" title="登录失败次数过多">已锁定</span>' : '') +
+                    (u.failCount > 0 ? '<span class="sub">失败 ' + u.failCount + ' 次</span>' : '') + '</td>' +
+                    '<td class="small muted">' + App.dt(u.lastLogin) + '</td>' +
+                    '<td class="num"><div class="cell-actions">' +
+                    '<button class="btn btn--ghost btn--sm" data-uact="edit" data-id="' + u.id + '">编辑</button>' +
+                    '<button class="btn btn--ghost btn--sm" data-uact="toggle" data-id="' + u.id + '">' + (active ? '禁用' : '启用') + '</button>' +
+                    '<button class="btn btn--ghost btn--sm" data-uact="reset" data-id="' + u.id + '">重置口令</button>' +
+                    '</div></td></tr>';
+            }).join('') + '</tbody>';
+            $('userSummary').textContent = '共 ' + d.total + ' 个账号';
+            App.pager($('userPager'), d, function (p) { uState.page = p; loadUsers(); });
+        }).catch(function (e) {
+            $('userTable').innerHTML = '<tbody><tr><td style="padding:28px" class="muted">加载失败：' + esc(e.message) + '</td></tr></tbody>';
+        });
+    }
+
+    function openUserModal(u) {
+        var editing = !!u;
+        var roleOpts = ROLES.map(function (r) {
+            return '<option value="' + esc(r.roleCode) + '"' + (u && u.roleCode === r.roleCode ? ' selected' : '') + '>' + esc(r.roleName) + '</option>';
+        }).join('');
+        var body =
+            '<div class="form-grid">' +
+            '<div class="field"><label class="field__label">登录账号<span class="req">*</span></label>' +
+            '<input class="input" id="ufUsername" maxlength="30" value="' + (u ? esc(u.username) : '') + '"' + (editing ? ' disabled' : '') + ' placeholder="例如 wangwu / staff02"></div>' +
+            '<div class="field"><label class="field__label">姓名<span class="req">*</span></label>' +
+            '<input class="input" id="ufRealName" maxlength="30" value="' + (u ? esc(u.realName || '') : '') + '" placeholder="真实姓名"></div>' +
+            '<div class="field"><label class="field__label">手机号</label>' +
+            '<input class="input" id="ufPhone" maxlength="11" value="' + (u ? esc(u.phone || '') : '') + '" placeholder="11 位手机号"></div>' +
+            '<div class="field"><label class="field__label">角色<span class="req">*</span></label>' +
+            '<select class="select" id="ufRole">' + roleOpts + '</select></div>' +
+            '<div class="field span-2"><label class="field__label">' + (editing ? '新密码（留空表示不修改）' : '初始密码<span class="req">*</span>') + '</label>' +
+            '<input class="input" id="ufPwd" type="password" maxlength="30" placeholder="至少 6 位，例如 Campus@2026" autocomplete="new-password"></div>' +
+            '</div>' +
+            '<p class="tiny muted mt-2" style="line-height:1.75">密码由 BCrypt 加密后存储，数据库中不保存明文；角色决定登录后可见的菜单与可调用的接口。</p>' +
+            '<div class="field__error mt-1" id="ufErr"></div>';
+
+        var m = App.modal({
+            title: editing ? '编辑用户' : '新增用户',
+            body: body,
+            foot: '<button class="btn btn--ghost" type="button" data-close>取消</button>' +
+                '<button class="btn btn--primary" type="button" data-save>' + (editing ? '保存修改' : '确认新增') + '</button>'
+        });
+        App.qs('[data-close]', m.el).addEventListener('click', m.close);
+        App.qs('[data-save]', m.el).addEventListener('click', function () {
+            var err = App.qs('#ufErr', m.el);
+            err.textContent = '';
+            var payload = {
+                username: App.qs('#ufUsername', m.el).value.trim(),
+                realName: App.qs('#ufRealName', m.el).value.trim(),
+                phone: App.qs('#ufPhone', m.el).value.trim(),
+                roleCode: App.qs('#ufRole', m.el).value,
+                password: App.qs('#ufPwd', m.el).value
+            };
+            if (!editing && !payload.username) { err.textContent = '请填写登录账号'; return; }
+            if (!payload.realName) { err.textContent = '请填写姓名'; return; }
+            if (payload.phone && !/^1[3-9]\d{9}$/.test(payload.phone)) { err.textContent = '手机号格式不正确，应为 11 位数字'; return; }
+            if (!editing && payload.password.length < 6) { err.textContent = '初始密码至少 6 位'; return; }
+            if (editing && payload.password && payload.password.length < 6) { err.textContent = '新密码至少 6 位'; return; }
+            if (editing && !payload.password) delete payload.password;
+            if (editing) payload.username = undefined;
+
+            var btn = this;
+            btn.disabled = true;
+            var req = editing ? API.put('/api/users/' + u.id, payload) : API.post('/api/users', payload);
+            req.then(function () {
+                m.close();
+                App.toast(editing ? '用户信息已更新' : '用户已创建', 'ok');
+                loadUsers();
+            }).catch(function (e) {
+                err.textContent = e.message;
+                btn.disabled = false;
+            });
+        });
+    }
+
+    $('userTable').addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-uact]');
+        if (!btn) return;
+        var act = btn.getAttribute('data-uact');
+        var id = Number(btn.getAttribute('data-id'));
+        var u = uState.map[id];
+        if (!u) return;
+
+        if (act === 'edit') {
+            openUserModal(u);
+        } else if (act === 'toggle') {
+            var next = u.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
+            var tip = next === 'DISABLED'
+                ? '确定禁用账号「' + u.username + '」吗？禁用后该账号将无法登录系统。'
+                : '确定启用账号「' + u.username + '」吗？启用时会同时清除失败次数与锁定状态。';
+            App.confirm(tip, next === 'DISABLED' ? '禁用' : '启用', next === 'DISABLED').then(function (ok) {
+                if (!ok) return;
+                API.patch('/api/users/' + id + '/status?status=' + next).then(function () {
+                    App.toast('账号「' + u.username + '」已' + (next === 'ACTIVE' ? '启用' : '禁用'), 'ok');
+                    loadUsers();
+                }).catch(function (ex) { App.toast(ex.message, 'err'); });
+            });
+        } else if (act === 'reset') {
+            App.confirm('确定将账号「' + u.username + '」的登录口令重置为默认口令 Campus@2026 吗？', '重置口令', true).then(function (ok) {
+                if (!ok) return;
+                API.post('/api/users/' + id + '/reset-password', {}).then(function () {
+                    App.toast('已重置为默认口令 Campus@2026', 'ok');
+                    loadUsers();
+                }).catch(function (ex) { App.toast(ex.message, 'err'); });
             });
         }
+    });
 
-        /* ================= 初始化 ================= */
-        renderKpi();
-        renderServices();
-        renderLocalNote();
-        renderOrders();
-        renderSite();
-    })();
+    $('btnSearchUser').addEventListener('click', function () {
+        uState.keyword = $('uKeyword').value.trim(); uState.roleCode = $('uRoleFilter').value; uState.page = 1; loadUsers();
+    });
+    $('btnResetUser').addEventListener('click', function () {
+        $('uKeyword').value = ''; $('uRoleFilter').value = ''; uState.keyword = ''; uState.roleCode = ''; uState.page = 1; loadUsers();
+    });
+    $('uKeyword').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('btnSearchUser').click(); } });
+    $('btnAddUser').addEventListener('click', function () { openUserModal(null); });
+
+    /* ================= 标签页切换 ================= */
+    var tabBtns = document.querySelectorAll('#adminTabs .tab');
+    tabBtns.forEach(function (b) {
+        b.addEventListener('click', function () {
+            tabBtns.forEach(function (x) { x.classList.remove('is-active'); });
+            b.classList.add('is-active');
+            var tab = b.getAttribute('data-tab');
+            $('panelServices').classList.toggle('hidden', tab !== 'services');
+            $('panelCustomers').classList.toggle('hidden', tab !== 'customers');
+            $('panelUsers').classList.toggle('hidden', tab !== 'users');
+            if (tab === 'customers' && !cLoaded) { cLoaded = true; loadCustomers(); }
+            if (tab === 'users' && !uLoaded && isSuper) {
+                uLoaded = true;
+                loadRoles().then(function () { $('uRoleFilter').value = ''; loadUsers(); }).catch(function (e) { App.toast(e.message, 'err'); });
+            }
+        });
+    });
+
+    /* ================= 初始化 ================= */
+    if (isSuper) {
+        $('tabBtnUsers').classList.remove('hidden');
+        $('adminDesc').textContent = '超级管理员工作台：用户与角色管理、服务项目维护、顾客查询、订单处理、数据看板与导出。';
+    } else {
+        $('adminDesc').textContent = '普通管理员工作台：服务项目维护、顾客查询与订单处理（用户管理与统计报表仅超级管理员可用）。';
+    }
+    loadCategories();
+    loadProducts();
+})();
 </script>
-
 </body>
 </html>

@@ -3,713 +3,127 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>待取清单 · 校园快递代取</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2312693f'/%3E%3Cpath d='M12 5l6 3.2v7.6L12 19l-6-3.2V8.2L12 5z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="assets/css/style.css">
+    <title>购物车 · 校园快递代取</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230e5a38'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
-
 <div id="app-nav"></div>
 
 <main>
-    <div class="container page-head">
-        <nav class="crumb" aria-label="面包屑">
-            <a href="index.html">首页</a>
-            <span class="crumb__sep">/</span>
-            <a href="member.html">我的中心</a>
-            <span class="crumb__sep">/</span>
-            <span class="crumb__current">待取清单</span>
-        </nav>
-
-        <h1 class="page-head__title">待取清单</h1>
-        <p class="page-head__desc">
-            先把想用的服务放进来，等包裹到驿站了再一起下单。
-            清单保存在本机浏览器里，换台电脑就看不到了。
-        </p>
-
-        <div class="subnav" id="subnav"></div>
-    </div>
-
-    <section class="section--tight">
-        <div class="container">
-            <div id="cartRoot"></div>
+    <div class="container">
+        <div class="page-head">
+            <div class="breadcrumb"><a href="index.html">首页</a><span>/</span><span>购物车</span></div>
+            <h1>购物车</h1>
+            <p>选好服务后可以统一结算；库存不足或已下架的服务会标出来，需要先移除。</p>
         </div>
-    </section>
+
+        <div class="cart-grid" id="cartGrid" style="padding-bottom:20px">
+            <div class="panel">
+                <div class="panel__head"><h3>已选服务</h3><span class="small muted" id="itemCount">—</span></div>
+                <div id="cartList"><div class="loading-line"><span class="spinner"></span>加载中…</div></div>
+            </div>
+            <div class="summary card card--pad" id="summary">
+                <h3>费用预估</h3>
+                <div class="summary__row"><span>商品小计</span><span id="subTotal">¥0.00</span></div>
+                <div class="summary__row"><span>送货上楼</span><span class="muted">下单时按楼层试算</span></div>
+                <div class="summary__row summary__row--total"><span>合计</span><strong id="total">¥0.00</strong></div>
+                <div class="mt-4">
+                    <button class="btn btn--primary btn--lg btn--block" id="btnCheckout">去结算</button>
+                    <a class="btn btn--ghost btn--block mt-2" href="services.html">继续选服务</a>
+                </div>
+                <p class="tiny muted mt-3">结算时会再次校验库存；提交订单后自动扣减库存，取消订单自动回补。</p>
+            </div>
+        </div>
+    </div>
 </main>
 
 <div id="app-footer"></div>
 
-<script src="assets/js/data.js"></script>
-<script src="assets/js/config.js"></script>
+<script src="assets/js/api.js"></script>
 <script src="assets/js/app.js"></script>
 <script>
-    /* ==========================================================================
-       待取清单（两步：看清单 → 一键下单）
-       --------------------------------------------------------------------------
-       清单存在 localStorage 里，键名 campus_shop_cart。
-       真实系统的购物车是数据库表 cart_item，按 customer_id 隔离，
-       换设备登录也能看到；静态站没有服务端，只能存在本机。
+(function () {
+    if (!App.guard(['CUSTOMER'])) return;
+    App.mount('cart');
+    var $ = function (id) { return document.getElementById(id); };
+    var items = [];
 
-       为什么现在能"一键下单"了：
-       真实系统里一张订单本来就可以有多条订单明细（orders 1 : n order_item），
-       一个订单 = 一趟代取任务：同一个驿站、同一个送达地址、同一时段，
-       顺路把几个包裹一起拿回来，这才符合代取的实际场景。
-       所以引导用户"逐个预约"反而是设计错了 —— 三趟跑三个包裹，
-       既多收用户的钱，也多跑三趟腿。
+    function render() {
+        if (!items.length) {
+            $('cartList').innerHTML = App.empty('购物车是空的', '去服务大厅挑一项代取服务吧');
+            $('itemCount').textContent = '0 项';
+            $('summary').style.display = 'none';
+            $('cartGrid').style.gridTemplateColumns = '1fr';
+            return;
+        }
+        $('summary').style.display = '';
+        $('cartGrid').style.gridTemplateColumns = '';
+        var bad = 0;
+        $('cartList').innerHTML = items.map(function (it) {
+            var invalid = it.status !== 'ON_SALE' || it.stock < it.quantity || it.stock <= 0;
+            if (invalid) bad++;
+            return '<div class="cart-item">' +
+                '<div class="cart-item__icon">' + App.icon(App.catIcon(null, it.productName), 20) + '</div>' +
+                '<div class="cart-item__main">' +
+                '<div class="cart-item__name">' + App.esc(it.productName) +
+                (invalid ? ' <span class="badge badge--danger">' + (it.status !== 'ON_SALE' ? '已下架' : '库存不足') + '</span>' : '') + '</div>' +
+                '<div class="cart-item__spec">' + App.esc(it.serviceSpec || '') + ' · 单价 ' + App.money(it.price) + '</div>' +
+                '</div>' +
+                '<div class="stepper">' +
+                '<button type="button" data-dec="' + it.id + '" ' + (it.quantity <= 1 ? 'disabled' : '') + '>−</button>' +
+                '<span>' + it.quantity + '</span>' +
+                '<button type="button" data-inc="' + it.id + '">+</button>' +
+                '</div>' +
+                '<div class="cart-item__price"><strong>' + App.money(it.price * it.quantity) + '</strong>' +
+                '<button class="link-btn tiny" data-del="' + it.id + '" type="button">移除</button></div>' +
+                '</div>';
+        }).join('');
 
-       一个包裹一个取件码：明细里每一项都带自己的取件码，
-       订单头上再汇总一份（多个用 / 连接），订单详情页和代取员都看得到。
-       ========================================================================== */
-    (function () {
-        App.Layout.mount('member');
+        var total = items.reduce(function (s, it) { return s + Number(it.price) * it.quantity; }, 0);
+        $('subTotal').textContent = App.money(total);
+        $('total').textContent = App.money(total);
+        $('itemCount').textContent = items.length + ' 项' + (bad ? '，' + bad + ' 项需处理' : '');
+        $('btnCheckout').disabled = bad > 0;
+    }
 
-        document.getElementById('subnav').innerHTML =
-            '<a class="subnav__item" href="member.html">我的中心</a>' +
-            '<a class="subnav__item" href="orders.html">我的订单</a>' +
-            '<a class="subnav__item is-active" href="cart.html">待取清单</a>';
-
-        var ALL = App.DB.services || [];
-        var root = document.getElementById('cartRoot');
-
-        var STATIONS = ['菜鸟驿站·东区店', '京东快递·西区点', '顺丰驿站·南门', '邮政快递·北区点'];
-
-        /* 送货上楼 / 加急 / 保价：结算时按"整单一项"加，所以只取商品记录里的
-           id、名称、单价，费用由规则算（上楼）或直接取价（加急、保价）。 */
-        var AD = App.DB.addons || [];
-        var upAddon = AD.filter(function (a) {
-            return a.productName.indexOf('送货上楼') === 0;
-        })[0] || null;
-        var rushAddon = AD.filter(function (a) {
-            return a.productName.indexOf('加急') > -1;
-        })[0] || null;
-        var insureList = AD.filter(function (a) {
-            return a.productName.indexOf('保价') === 0;
+    function load() {
+        API.get('/api/cart').then(function (list) {
+            items = list || [];
+            render();
+            App.refreshCartBadge();
+        }).catch(function (e) {
+            $('cartList').innerHTML = App.empty('加载失败', e.message);
         });
+    }
 
-        var FLOORS = [];
-        for (var f = App.Upstairs.MIN_FLOOR; f <= App.Upstairs.MAX_FLOOR; f++) FLOORS.push(f);
-
-        /* 两步之间的状态就存在内存里，不落盘：
-           刷新页面回到清单，不会出现"刷新后就卡在结算页、清单却空了"的怪现象 */
-        var step = 'list';
-        var draft = {
-            codes: {},          // key → 取件码
-            stations: {},       // key → 驿站（每个包裹各自的驿站，一趟可能跑两个驿站）
-            expect: '', phone: '', addr: '', remark: '',
-            up: false, rush: false, insureId: null, floor: 3
-        };
-
-        function svcOf(id) {
-            for (var i = 0; i < ALL.length; i++) {
-                if (ALL[i].id === id) return ALL[i];
-            }
-            return null;
+    $('cartList').addEventListener('click', function (e) {
+        var inc = e.target.closest('[data-inc]');
+        var dec = e.target.closest('[data-dec]');
+        var del = e.target.closest('[data-del]');
+        var it, id;
+        if (inc) {
+            id = inc.getAttribute('data-inc');
+            it = items.filter(function (x) { return String(x.id) === id; })[0];
+            API.put('/api/cart/' + id, { quantity: it.quantity + 1 }).then(load).catch(function (err) { App.toast(err.message, 'err'); });
+        } else if (dec) {
+            id = dec.getAttribute('data-dec');
+            it = items.filter(function (x) { return String(x.id) === id; })[0];
+            if (it.quantity <= 1) return;
+            API.put('/api/cart/' + id, { quantity: it.quantity - 1 }).then(load).catch(function (err) { App.toast(err.message, 'err'); });
+        } else if (del) {
+            id = del.getAttribute('data-del');
+            API.del('/api/cart/' + id).then(load).catch(function (err) { App.toast(err.message, 'err'); });
         }
+    });
 
-        function quoteItems() {
-            return App.Cart.all().map(function (it) {
-                return { productId: it.productId, qty: it.qty };
-            });
-        }
+    $('btnCheckout').addEventListener('click', function () {
+        if (!items.length) return;
+        location.href = 'booking.html?fromCart=1';
+    });
 
-        /* ---------- 第一步：清单 ---------- */
-        function renderList() {
-            var list = App.Cart.all();
-
-            if (!list.length) {
-                root.innerHTML = '<div class="card">' + App.UI.empty(
-                    '清单是空的',
-                    '在服务详情页点「加入待取清单」，就能先囤着',
-                    '<a class="btn btn--primary btn--sm" href="services.html" style="margin-top:16px">去挑服务</a>'
-                ) + '</div>';
-                return;
-            }
-
-            var rows = list.map(function (it) {
-                var svc = svcOf(it.productId);
-                var name = svc ? svc.productName : it.productName;
-                var unit = svc ? svc.unit : it.unit;
-
-                return '<div class="cart-row" data-key="' + App.esc(it.key) + '">' +
-                    '<div class="order-row__thumb">' + App.icon('box') + '</div>' +
-                    '<div class="cart-row__main">' +
-                    '<div class="cart-row__name">' + App.esc(name) + '</div>' +
-                    '<div class="cart-row__meta">¥' + App.money(it.price) + ' / ' + App.esc(unit) +
-                    (it.station ? ' · ' + App.esc(it.station) : '') +
-                    (it.pickupCode ? ' · 取件码 ' + App.esc(it.pickupCode) : '') +
-                    '</div>' +
-                    '</div>' +
-                    '<div class="qty">' +
-                    '<button class="qty__btn" data-act="minus"' + (it.qty <= 1 ? ' disabled' : '') + '>−</button>' +
-                    '<input class="qty__input" value="' + it.qty + '" readonly>' +
-                    '<button class="qty__btn" data-act="plus"' + (it.qty >= 99 ? ' disabled' : '') + '>+</button>' +
-                    '</div>' +
-                    '<div class="price" style="min-width:78px;text-align:right">' +
-                    '<span class="price__cur">¥</span>' +
-                    '<span class="price__num" style="font-size:17px">' +
-                    App.money(Number(it.price) * Number(it.qty)) + '</span>' +
-                    '</div>' +
-                    '<button class="cart-row__del" data-act="del" title="移除">' +
-                    App.icon('x') + '</button>' +
-                    '</div>';
-            }).join('');
-
-            var total = App.Cart.total();
-            var count = App.Cart.count();
-
-            root.innerHTML =
-                '<div class="layout-2col">' +
-                '<div class="card" style="overflow:hidden">' +
-                '<div class="card__head">' +
-                '<h3 class="card__title">共 ' + count + ' 份服务</h3>' +
-                '<button class="btn btn--text btn--sm" id="btnClear">清空清单</button>' +
-                '</div>' +
-                rows +
-                '</div>' +
-
-                '<aside class="side-sticky">' +
-                '<div class="card card--pad">' +
-                '<h3 class="card__title" style="margin-bottom:12px">合计</h3>' +
-                '<div class="summary-row"><span>服务份数</span>' +
-                '<span class="summary-row__val">' + count + ' 份</span></div>' +
-                '<div class="summary-row"><span>预计费用</span>' +
-                '<span class="summary-row__val">¥' + App.money(total) + '</span></div>' +
-                '<div class="summary-total">' +
-                '<span>合计</span>' +
-                '<span class="price"><span class="price__cur">¥</span>' +
-                '<span class="price__num" style="font-size:26px">' + App.money(total) + '</span></span>' +
-                '</div>' +
-                '<button class="btn btn--primary btn--block btn--lg" id="btnCheckout" style="margin-top:16px">' +
-                '一键下单</button>' +
-                '<p class="text-sm text-muted" style="margin-top:10px;text-align:center">' +
-                list.length + ' 种服务合并成 1 笔订单，一趟拿回来</p>' +
-                '</div>' +
-                '</aside>' +
-                '</div>';
-
-            bindList();
-        }
-
-        function bindList() {
-            root.querySelectorAll('[data-act]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    var row = btn.closest('.cart-row');
-                    var key = row.dataset.key;
-                    var act = btn.dataset.act;
-
-                    var item = App.Cart.all().filter(function (x) { return x.key === key; })[0];
-                    if (!item) return;
-
-                    if (act === 'minus') {
-                        App.Cart.setQty(key, item.qty - 1);
-                    } else if (act === 'plus') {
-                        App.Cart.setQty(key, item.qty + 1);
-                    } else if (act === 'del') {
-                        App.Cart.remove(key);
-                    }
-
-                    App.Layout.syncCartBadge();
-                    renderList();
-                });
-            });
-
-            var clear = document.getElementById('btnClear');
-            if (clear) {
-                clear.addEventListener('click', function () {
-                    if (!confirm('确定清空待取清单吗？')) return;
-                    App.Cart.clear();
-                    App.Layout.syncCartBadge();
-                    App.UI.toast('已清空', 'ok');
-                    renderList();
-                });
-            }
-
-            var go = document.getElementById('btnCheckout');
-            if (go) {
-                go.addEventListener('click', function () {
-                    if (!App.Cart.all().length) return;
-
-                    /* 下单必须登录：订单要挂在某个顾客名下。
-                       清单本身不需要登录（先囤货、后登录是常见做法）。 */
-                    if (!App.Auth.isLogin()) {
-                        App.UI.toast('登录后即可一键下单', 'ok');
-                        setTimeout(function () {
-                            location.href = 'login.html?redirect=' + encodeURIComponent('cart.html');
-                        }, 500);
-                        return;
-                    }
-                    step = 'checkout';
-                    renderCheckout();
-                    window.scrollTo(0, 0);
-                });
-            }
-
-            /* 点服务名称回到详情页，方便修改数量或换服务 */
-            root.querySelectorAll('.cart-row__name').forEach(function (el) {
-                el.style.cursor = 'pointer';
-                el.addEventListener('click', function () {
-                    var key = el.closest('.cart-row').dataset.key;
-                    var item = App.Cart.all().filter(function (x) { return x.key === key; })[0];
-                    if (item) location.href = 'service-detail.html?id=' + item.productId;
-                });
-            });
-        }
-
-        /* ---------- 第二步：结算 ---------- */
-        function renderCheckout() {
-            var list = App.Cart.all();
-            var count = App.Cart.count();
-            var sub = App.Cart.total();
-
-            var q = App.Upstairs.quote(quoteItems(), draft.floor);
-            var canUp = q.allowed;              // 整单含超大件时为 false
-
-            /* 取件码：一个包裹一个。清单里本来就带取件码的（从详情页加购时填的）
-               先预填，没填的让用户补 —— 代取同学靠这个取件，不能为空。
-               驿站放在同一行：一趟可能跑两个驿站，所以驿站是"每个包裹的属性"，
-               不是"整单一个"。快递公司不用选 —— 知道在哪个驿站就够了。 */
-            var codeRows = list.map(function (it) {
-                var svc = svcOf(it.productId);
-                var name = svc ? svc.productName : it.productName;
-                var unit = svc ? svc.unit : it.unit;
-                var code = draft.codes[it.key] != null ? draft.codes[it.key] : (it.pickupCode || '');
-                var station = draft.stations[it.key] || it.station || STATIONS[0];
-
-                return '<div class="code-row">' +
-                    '<div class="code-row__main">' +
-                    '<div class="code-row__name">' + App.esc(name) + ' × ' + it.qty + '</div>' +
-                    '<div class="code-row__meta">¥' + App.money(it.price) + ' / ' + App.esc(unit) +
-                    '，小计 ¥' + App.money(Number(it.price) * Number(it.qty)) + '</div>' +
-                    '</div>' +
-                    '<div class="code-row__pick">' +
-                    '<select class="select select--sm" data-station="' + App.esc(it.key) + '" title="取件驿站">' +
-                    STATIONS.map(function (s) {
-                        return '<option' + (station === s ? ' selected' : '') + '>' + s + '</option>';
-                    }).join('') +
-                    '</select>' +
-                    '<input class="input" data-code="' + App.esc(it.key) + '" maxlength="20" ' +
-                    'placeholder="取件码，如 A0780" value="' + App.esc(code) + '">' +
-                    '</div>' +
-                    '</div>';
-            }).join('');
-
-            var upHtml;
-            if (canUp) {
-                upHtml =
-                    '<label class="addon__item">' +
-                    '<input type="checkbox" id="ckUp"' + (draft.up ? ' checked' : '') + '>' +
-                    '<span class="addon__body">' +
-                    '<span class="addon__name">送货上楼</span>' +
-                    '<span class="addon__desc">默认送到宿舍楼下并拍照通知；勾上就按「楼层 × 整单件量」加价</span>' +
-                    '</span>' +
-                    '<span class="addon__price" id="ckUpFee">—</span>' +
-                    '</label>' +
-                    '<div class="up-floor" id="ckFloorBox">' +
-                    '<span class="up-floor__label">送到几层</span>' +
-                    '<select class="select select--sm" id="ckFloor">' +
-                    FLOORS.map(function (n) {
-                        return '<option value="' + n + '"' + (n === draft.floor ? ' selected' : '') + '>' +
-                            n + ' 层</option>';
-                    }).join('') +
-                    '</select>' +
-                    '<span class="up-floor__hint" id="ckUpHint"></span>' +
-                    '</div>';
-            } else {
-                upHtml =
-                    '<div class="addon__item addon__item--off">' +
-                    '<span class="addon__body">' +
-                    '<span class="addon__name">送货上楼</span>' +
-                    '<span class="addon__desc">' + App.esc(q.message) + '</span>' +
-                    '</span>' +
-                    '<span class="addon__price">—</span>' +
-                    '</div>';
-            }
-
-            var rushHtml = rushAddon
-                ? '<label class="addon__item">' +
-                  '<input type="checkbox" id="ckRush"' + (draft.rush ? ' checked' : '') + '>' +
-                  '<span class="addon__body">' +
-                  '<span class="addon__name">' + App.esc(rushAddon.productName) + '</span>' +
-                  '<span class="addon__desc">' + App.esc(rushAddon.serviceSpec || '整单加急，优先接单') + '</span>' +
-                  '</span>' +
-                  '<span class="addon__price">+¥' + App.money(rushAddon.price) + '</span>' +
-                  '</label>'
-                : '';
-
-            var insureHtml = insureList.length
-                ? '<div class="addon__item">' +
-                  '<span class="addon__body">' +
-                  '<span class="addon__name">保价服务</span>' +
-                  '<span class="addon__desc">丢失或损坏按保额赔付，可不选</span>' +
-                  '</span>' +
-                  '<select class="select select--sm" id="ckInsure">' +
-                  '<option value="">不保价</option>' +
-                  insureList.map(function (a) {
-                      return '<option value="' + a.id + '"' +
-                          (Number(draft.insureId) === Number(a.id) ? ' selected' : '') + '>' +
-                          App.esc(a.productName) + ' +¥' + App.money(a.price) + '</option>';
-                  }).join('') +
-                  '</select>' +
-                  '</div>'
-                : '';
-
-            var slotOptions = App.slots().map(function (s) {
-                return '<option value="' + s.value + '"' +
-                    (draft.expect === s.value ? ' selected' : '') + '>' + s.label + '</option>';
-            }).join('');
-
-            root.innerHTML =
-                '<div class="layout-2col">' +
-
-                '<div class="card card--pad">' +
-                '<div class="row row--between" style="flex-wrap:wrap;gap:10px">' +
-                '<h2 style="font-size:20px;letter-spacing:-.02em">填写取件与送达信息</h2>' +
-                '<button class="btn btn--text btn--sm" id="btnBack">← 返回清单</button>' +
-                '</div>' +
-                '<p class="text-sm text-muted" style="margin-top:6px">' +
-                '这 ' + count + ' 份服务合并成 1 笔订单，共用一个驿站和送达地址；' +
-                '取件码按包裹分别填。</p>' +
-
-                '<div class="form-block">' +
-                '<div class="form-block__title">取件信息 · 一个包裹一行</div>' +
-                codeRows +
-                '<p class="text-sm text-muted" style="margin-top:8px">' +
-                '驿站跟着包裹走：这趟要跑两个驿站，就分别选好。知道在哪个驿站，' +
-                '凭取件码就能取到，不用再填快递公司。</p>' +
-                '</div>' +
-
-                '<div class="form-block">' +
-                '<div class="form-block__title">送达信息</div>' +
-                '<div class="grid grid--2" style="gap:18px">' +
-                '<div class="field">' +
-                '<label class="field__label" for="ckExpect">期望送达时段 <span class="req">*</span></label>' +
-                '<select class="select" id="ckExpect">' + slotOptions + '</select>' +
-                '</div>' +
-                '<div class="field">' +
-                '<label class="field__label" for="ckPhone">联系电话 <span class="req">*</span></label>' +
-                /* 不用 maxlength：粘贴带空格/横线的号码时它会先截断原串，
-                   再剔掉非数字就只剩 9~10 位了。清洗交给 App.phoneInput */
-                '<input class="input" id="ckPhone" placeholder="11 位手机号，如 13800138000" ' +
-                'inputmode="numeric" value="' + App.esc(draft.phone) + '">' +
-                '</div>' +
-                '<div class="field" style="grid-column:1/-1">' +
-                '<label class="field__label" for="ckAddr">送达地址 <span class="req">*</span></label>' +
-                '<input class="input" id="ckAddr" placeholder="如 东区 3 号楼 502" value="' +
-                App.esc(draft.addr) + '">' +
-                '</div>' +
-                '<div class="field" style="grid-column:1/-1">' +
-                '<label class="field__label" for="ckRemark">备注</label>' +
-                '<textarea class="textarea" id="ckRemark" placeholder="如：三个包裹都不大，可以一趟抱回来">' +
-                App.esc(draft.remark) + '</textarea>' +
-                '</div>' +
-                '</div>' +
-                '</div>' +
-
-                '<div class="addon-box">' +
-                '<div class="addon-box__head">' +
-                '<b>可选加购</b>' +
-                '<span class="text-sm text-muted">默认送到宿舍楼下并拍照通知，不额外收费</span>' +
-                '</div>' +
-                upHtml + rushHtml + insureHtml +
-                '</div>' +
-
-                /* 价格透明：把当量怎么折、命中哪一档、算式怎么写全摊在这里。
-                   不勾上楼也显示 —— 用户先看清规则再决定要不要勾。 */
-                '<div id="ckUpExplain"></div>' +
-
-                '<div class="note note--info" style="margin-top:22px">' +
-                '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-                'stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/>' +
-                '<path d="M12 11v6"/><path d="M12 7.5v.5"/></svg>' +
-                '<span>提交后生成 1 笔「待支付」订单，明细里每份服务各自带驿站和取件码。' +
-                '演示环境不会真的扣款。</span>' +
-                '</div>' +
-                '</div>' +
-
-                '<aside class="side-sticky">' +
-                '<div class="card card--pad">' +
-                '<h3 class="card__title" style="margin-bottom:12px">结算</h3>' +
-                '<div class="summary-row"><span>服务小计（' + count + ' 份）</span>' +
-                '<span class="summary-row__val">¥' + App.money(sub) + '</span></div>' +
-                '<div id="ckAddonRows"></div>' +
-                '<div class="summary-total">' +
-                '<span>应付金额</span>' +
-                '<span class="price"><span class="price__cur">¥</span>' +
-                '<span class="price__num" style="font-size:26px" id="ckTotal">' + App.money(sub) + '</span></span>' +
-                '</div>' +
-                '<button class="btn btn--primary btn--block btn--lg" id="btnSubmit" style="margin-top:16px">' +
-                '提交订单</button>' +
-                '<a class="btn btn--text btn--block" href="services.html" style="margin-top:8px">继续挑服务</a>' +
-                '</div>' +
-                '</aside>' +
-
-                '</div>';
-
-            bindCheckout();
-            syncCheckout();
-        }
-
-        function addonTotal() {
-            var t = 0;
-            var q = App.Upstairs.quote(quoteItems(), draft.floor);
-            if (draft.up && q.applied) t += q.amount;
-            if (draft.rush && rushAddon) t += Number(rushAddon.price);
-            if (draft.insureId) {
-                var ins = insureList.filter(function (a) { return a.id === draft.insureId; })[0];
-                if (ins) t += Number(ins.price);
-            }
-            return t;
-        }
-
-        function syncCheckout() {
-            var q = App.Upstairs.quote(quoteItems(), draft.floor);
-
-            /* 上楼的三个 DOM：勾选框旁边的价、楼层下拉、说明文字。
-               没勾的时候也照样算一遍并显示，用户才知道勾下去要花多少钱。 */
-            var feeEl = document.getElementById('ckUpFee');
-            var hintEl = document.getElementById('ckUpHint');
-            var floorEl = document.getElementById('ckFloor');
-            var boxEl = document.getElementById('ckFloorBox');
-
-            if (boxEl) {
-                boxEl.classList.toggle('is-off', !draft.up);
-                if (floorEl) floorEl.disabled = !draft.up;
-            }
-            if (feeEl) {
-                feeEl.textContent = (draft.up && q.applied)
-                    ? '+¥' + App.money(q.amount)
-                    : (q.applied ? '约 ¥' + App.money(q.amount) : '—');
-            }
-            if (hintEl) {
-                hintEl.textContent = q.applied
-                    ? '整单当量 ' + q.weight + '（' + q.levelName + '）· 每层 ¥' +
-                      App.money(q.floorPrice) + ' × ' + q.floors + ' 层 = ¥' + App.money(q.amount)
-                    : q.message;
-            }
-
-            var rows = '';
-            if (draft.up && q.applied) {
-                rows += '<div class="summary-row"><span>送货上楼（' + q.floor + ' 层·' + q.levelName + '）</span>' +
-                    '<span class="summary-row__val">+¥' + App.money(q.amount) + '</span></div>';
-            }
-            if (draft.rush && rushAddon) {
-                rows += '<div class="summary-row"><span>' + App.esc(rushAddon.productName) + '</span>' +
-                    '<span class="summary-row__val">+¥' + App.money(rushAddon.price) + '</span></div>';
-            }
-            if (draft.insureId) {
-                var ins = insureList.filter(function (a) { return a.id === draft.insureId; })[0];
-                if (ins) {
-                    rows += '<div class="summary-row"><span>' + App.esc(ins.productName) + '</span>' +
-                        '<span class="summary-row__val">+¥' + App.money(ins.price) + '</span></div>';
-                }
-            }
-            document.getElementById('ckAddonRows').innerHTML = rows;
-            document.getElementById('ckTotal').textContent = App.money(App.Cart.total() + addonTotal());
-
-            /* 上楼费的"计算过程"跟着当量和楼层一起变 */
-            var explain = document.getElementById('ckUpExplain');
-            if (explain) explain.innerHTML = App.Upstairs.explainHtml(quoteItems(), draft.floor);
-        }
-
-        function bindCheckout() {
-            document.getElementById('btnBack').addEventListener('click', function () {
-                step = 'list';
-                renderList();
-                window.scrollTo(0, 0);
-            });
-
-            /* 手工填的取件码、每个包裹选的驿站，边改边存，
-               切换加购项重算时不会丢 */
-            root.querySelectorAll('[data-code]').forEach(function (inp) {
-                inp.addEventListener('input', function () {
-                    draft.codes[inp.dataset.code] = inp.value;
-                });
-            });
-            root.querySelectorAll('[data-station]').forEach(function (sel) {
-                sel.addEventListener('change', function () {
-                    draft.stations[sel.dataset.station] = sel.value;
-                });
-            });
-
-            var upEl = document.getElementById('ckUp');
-            if (upEl) {
-                upEl.addEventListener('change', function () {
-                    draft.up = this.checked;
-                    syncCheckout();
-                });
-            }
-            var floorEl = document.getElementById('ckFloor');
-            if (floorEl) {
-                floorEl.addEventListener('change', function () {
-                    draft.floor = Number(this.value) || 3;
-                    syncCheckout();
-                });
-            }
-            var rushEl = document.getElementById('ckRush');
-            if (rushEl) {
-                rushEl.addEventListener('change', function () {
-                    draft.rush = this.checked;
-                    syncCheckout();
-                });
-            }
-            var insEl = document.getElementById('ckInsure');
-            if (insEl) {
-                insEl.addEventListener('change', function () {
-                    draft.insureId = this.value ? Number(this.value) : null;
-                    syncCheckout();
-                });
-            }
-            var expectEl = document.getElementById('ckExpect');
-            if (expectEl) expectEl.addEventListener('change', function () { draft.expect = this.value; });
-
-            /* 手机号输入框：只留数字、最多 11 位（粘贴带空格的号码也不会被截错） */
-            App.phoneInput(document.getElementById('ckPhone'));
-
-            document.getElementById('btnSubmit').addEventListener('click', submit);
-        }
-
-        /* ---------- 提交：清单一单 ---------- */
-        function submit() {
-            var list = App.Cart.all();
-            if (!list.length) {
-                App.UI.toast('清单是空的，先去挑服务', 'err');
-                step = 'list';
-                renderList();
-                return;
-            }
-
-            /* 取件码逐个校：缺哪个就聚焦哪个，不要笼统报"请填写完整" */
-            var codes = {};
-            var firstEmpty = null;
-            root.querySelectorAll('[data-code]').forEach(function (inp) {
-                var v = inp.value.trim();
-                codes[inp.dataset.code] = v;
-                if (!v && firstEmpty === null) firstEmpty = inp;
-            });
-            draft.codes = codes;
-            if (firstEmpty) {
-                App.UI.toast('每个包裹的取件码都要填，代取同学靠它取件', 'err');
-                firstEmpty.focus();
-                return;
-            }
-
-            var phoneEl = document.getElementById('ckPhone');
-            var ph = App.validPhone(phoneEl.value);
-            if (!ph.ok) {
-                App.fieldErr(phoneEl, ph.msg);
-                return;
-            }
-            var phone = ph.clean;
-            var addr = document.getElementById('ckAddr').value.trim();
-            if (!addr) {
-                App.UI.toast('请填写送达地址', 'err');
-                document.getElementById('ckAddr').focus();
-                return;
-            }
-
-            draft.phone = phone;
-            draft.addr = addr;
-            draft.expect = document.getElementById('ckExpect').value;
-            draft.remark = document.getElementById('ckRemark').value.trim();
-
-            /* 驿站也逐个收：选过的以页面为准，没选过的用清单里带的 */
-            root.querySelectorAll('[data-station]').forEach(function (sel) {
-                draft.stations[sel.dataset.station] = sel.value;
-            });
-
-            /* 明细：每份服务一条，各自带驿站和取件码。
-               加购项（上楼/加急/保价）也作为明细存在，这样"订单总额 = 明细汇总"
-               这条规矩没破 —— 订单详情页把每一分钱都能对上。 */
-            var items = list.map(function (it) {
-                var svc = svcOf(it.productId);
-                return {
-                    productId: it.productId,
-                    productName: svc ? svc.productName : it.productName,
-                    price: Number(it.price),
-                    unit: svc ? svc.unit : it.unit,
-                    qty: Number(it.qty),
-                    stationName: draft.stations[it.key] || it.station || STATIONS[0],
-                    pickupCode: codes[it.key] || ''
-                };
-            });
-
-            var q = App.Upstairs.quote(quoteItems(), draft.floor);
-            if (draft.up && q.applied) {
-                items.push({
-                    productId: upAddon ? upAddon.id : 9009,
-                    productName: '送货上楼（' + q.floor + ' 层·' + q.levelName + '）',
-                    price: q.amount,
-                    unit: '单',
-                    qty: 1
-                });
-            }
-            if (draft.rush && rushAddon) {
-                items.push({
-                    productId: rushAddon.id,
-                    productName: rushAddon.productName,
-                    price: Number(rushAddon.price),
-                    unit: rushAddon.unit,
-                    qty: 1
-                });
-            }
-            if (draft.insureId) {
-                var picked = insureList.filter(function (a) { return a.id === draft.insureId; })[0];
-                if (picked) {
-                    items.push({
-                        productId: picked.id,
-                        productName: picked.productName,
-                        price: Number(picked.price),
-                        unit: picked.unit,
-                        qty: 1
-                    });
-                }
-            }
-
-            var codeList = list.map(function (it) { return codes[it.key]; });
-
-            /* 订单头只放"这趟要去哪几个驿站"的汇总：
-               一个驿站就写它，两个驿站写"A / B"。具体哪个包裹在哪个驿站看明细。 */
-            var stationList = [];
-            list.forEach(function (it) {
-                var s = draft.stations[it.key] || it.station || STATIONS[0];
-                if (stationList.indexOf(s) < 0) stationList.push(s);
-            });
-
-            var order = App.Order.create({
-                items: items,
-                totalAmount: App.Cart.total() + addonTotal(),
-                upstairsFloor: (draft.up && q.applied) ? q.floor : 0,
-                stationName: stationList.join(' / '),
-                /* 不再收快递公司：知道在哪个驿站，凭取件码就能取件。
-                   字段仍留着，历史订单里还有值，展示时"有就显示、没有就不显示" */
-                expressCompany: '',
-                /* 订单头上汇总一份：一个包裹一个码，多个用 / 连，
-                   代取员扫一眼就知道这趟要取几个件 */
-                pickupCode: codeList.join(' / '),
-                phone: phone,
-                address: addr,
-                expectTime: draft.expect,
-                remark: draft.remark
-            });
-
-            if (!order) {
-                App.UI.toast('下单失败，请重新登录', 'err');
-                return;
-            }
-
-            /* 全部下单了，清单清空 */
-            App.Cart.clear();
-            App.Layout.syncCartBadge();
-
-            App.UI.toast('下单成功，订单号 ' + order.orderNo, 'ok');
-            setTimeout(function () {
-                location.href = 'order-detail.html?no=' + encodeURIComponent(order.orderNo);
-            }, 700);
-        }
-
-        renderList();
-    })();
+    load();
+})();
 </script>
-
 </body>
 </html>

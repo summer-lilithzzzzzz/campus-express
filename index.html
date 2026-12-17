@@ -3,309 +3,198 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>校园快递代取 · 课间下单，宿舍收货</title>
-    <meta name="description" content="校园快递代取服务平台：从驿站到宿舍楼下，代取小件、大件、加急件，支持在线预约与订单跟踪。">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2312693f'/%3E%3Cpath d='M12 5l6 3.2v7.6L12 19l-6-3.2V8.2L12 5z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="assets/css/style.css">
+    <title>校园快递代取 · 课间下单，宿舍楼下收货</title>
+    <meta name="description" content="校园快递代取服务平台：从驿站到宿舍楼下，支持在线选服务、下单、支付与配送跟踪。">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230e5a38'/%3E%3Cpath d='M12 5l6 3.2v7.6L12 19l-6-3.2V8.2L12 5z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
 
 <div id="app-nav"></div>
 
 <main>
-
-    <!-- ==================================================================
-         一、首屏
-         ================================================================== -->
+    <!-- 首屏 -->
     <section class="hero">
         <div class="container hero__inner">
-
             <div class="hero__text">
-                <span class="eyebrow">
-                    <i class="dot"></i>
-                    校园快递代取 · 今日可接单
-                </span>
-
-                <h1 class="hero__title">
-                    课间下个单，<br>
-                    <em>宿舍楼下</em>取快递
-                </h1>
-
+                <span class="eyebrow"><i class="dot"></i>校园快递代取 · 今日可接单</span>
+                <h1 class="hero__title">课间下个单，<br><em>宿舍楼下</em>取快递</h1>
                 <p class="hero__desc">
-                    选驿站、选时段，代取同学顺路帮你带到楼下。小件 ¥1 起，
-                    超大件也能搬；要送上楼在结算页选楼层就行，按层算钱。
+                    选驿站、选时段，代取同学顺路帮你带到楼下。小件 ¥1 起，大件、超大件也能搬；
+                    要送上楼，在下单时选楼层就行，按当量分层计价。
                 </p>
-
                 <div class="hero__actions">
-                    <a class="btn btn--primary btn--lg" href="services.html">
-                        立即选服务
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                             stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>
-                        </svg>
-                    </a>
-                    <a class="btn btn--ghost btn--lg" href="about.html#policy">怎么收费</a>
+                    <a class="btn btn--primary btn--lg" href="services.html">立即选服务</a>
+                    <a class="btn btn--ghost btn--lg" href="about.html#price">怎么收费</a>
                 </div>
-
                 <div class="hero__meta" id="heroMeta">
-                    <!-- 由脚本填充，先用占位避免布局跳动 -->
                     <div class="hero__meta-item"><strong>—</strong><span>累计订单</span></div>
                     <div class="hero__meta-item"><strong>—</strong><span>在售服务</span></div>
-                    <div class="hero__meta-item"><strong>—</strong><span>按时完成率</span></div>
+                    <div class="hero__meta-item"><strong>—</strong><span>完成率</span></div>
                 </div>
             </div>
 
-            <!-- 右侧：几张错开的卡片，纯 CSS，不用图片 -->
             <div class="hero__visual" aria-hidden="true">
-                <div class="stack-card stack-card--back"></div>
-                <div class="stack-card stack-card--mid"></div>
-
-                <div class="stack-card stack-card--front" id="heroCard">
-                    <div class="stack-card__top">
-                        <span class="stack-card__label">代取单 · 进行中</span>
-                        <span id="heroCardStatus" class="badge badge--SHIPPED">代取中</span>
+                <div class="hero-card__back"></div>
+                <div class="hero-card__mid"></div>
+                <div class="hero-card">
+                    <div class="hero-card__top"><span>代取单 · 进行中</span><span class="badge badge--doing">代取中</span></div>
+                    <div class="hero-card__name" id="heroCardName">小件代取·校内</div>
+                    <div class="hero-card__row">
+                        <span class="hero-card__price" id="heroCardPrice">¥1.00</span>
+                        <span class="hero-card__note">校内驿站 → 宿舍楼下</span>
                     </div>
-                    <div class="stack-card__code" id="heroCode">A0000</div>
-                    <div class="stack-card__sub" id="heroStation">驿站加载中…</div>
-
                     <div class="track">
-                        <span class="track__node is-done"></span>
-                        <span class="track__line is-done"></span>
-                        <span class="track__node is-done"></span>
-                        <span class="track__line is-done"></span>
-                        <span class="track__node is-now"></span>
-                        <span class="track__line"></span>
+                        <span class="track__node is-done"></span><span class="track__line is-done"></span>
+                        <span class="track__node is-done"></span><span class="track__line is-done"></span>
+                        <span class="track__node is-now"></span><span class="track__line"></span>
                         <span class="track__node"></span>
                     </div>
-
-                    <div class="row row--between" style="margin-top:14px;font-size:12.5px;color:var(--muted)">
-                        <span>已下单</span><span>已接单</span><span>代取中</span><span>送达</span>
-                    </div>
+                    <div class="track-labels"><span>已下单</span><span>已接单</span><span>代取中</span><span>送达</span></div>
                 </div>
             </div>
-
         </div>
     </section>
 
-    <!-- ==================================================================
-         二、数据条
-         ================================================================== -->
+    <!-- 数据条 -->
     <section class="section--tight" style="padding-top:0">
         <div class="container">
             <div class="stat-bar" id="statBar">
                 <div class="stat-bar__item"><strong>—</strong><span>累计订单</span></div>
-                <div class="stat-bar__item"><strong>—</strong><span>服务项目</span></div>
+                <div class="stat-bar__item"><strong>—</strong><span>在售服务</span></div>
                 <div class="stat-bar__item"><strong>—</strong><span>注册顾客</span></div>
                 <div class="stat-bar__item"><strong>—</strong><span>今日新增订单</span></div>
             </div>
         </div>
     </section>
 
-    <!-- ==================================================================
-         三、服务分类
-         ================================================================== -->
+    <!-- 服务分类 -->
     <section class="section">
         <div class="container">
             <div class="section-head">
                 <div>
                     <span class="eyebrow">服务分类</span>
-                    <h2 class="section-head__title" style="margin-top:10px">按需求挑一类就行</h2>
-                    <p class="section-head__desc">按要取的东西大小分成四类，每类都写了例子，对号入座就行。</p>
+                    <h2 style="margin-top:10px">按需求挑一类就行</h2>
+                    <p class="section-head__desc">按要取的东西大小分成四类，每类都写了例子，对号入座。</p>
                 </div>
-                <a class="btn btn--ghost btn--sm" href="services.html">
-                    全部服务
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                         stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>
-                    </svg>
-                </a>
+                <a class="btn btn--ghost btn--sm" href="services.html">全部服务</a>
             </div>
-
             <div class="grid grid--4" id="catGrid">
-                <!-- 由脚本渲染 -->
+                <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
+                <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
             </div>
         </div>
     </section>
 
-    <!-- ==================================================================
-         四、热门服务
-         ================================================================== -->
-    <section class="section" style="background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
+    <!-- 热门服务 -->
+    <section class="section section--alt">
         <div class="container">
             <div class="section-head">
                 <div>
                     <span class="eyebrow">热销榜</span>
-                    <h2 class="section-head__title" style="margin-top:10px">最近同学们点得最多的</h2>
-                    <p class="section-head__desc">按订单明细统计，取消的订单不算在内。</p>
+                    <h2 style="margin-top:10px">最近同学们点得最多的</h2>
+                    <p class="section-head__desc">按订单明细统计销量排序，已取消的订单不计入。</p>
                 </div>
                 <a class="btn btn--ghost btn--sm" href="services.html">看全部服务</a>
             </div>
-
             <div class="grid grid--3" id="hotGrid">
-                <!-- 由脚本渲染 -->
+                <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
             </div>
         </div>
     </section>
 
-    <!-- ==================================================================
-         五、使用流程
-         ================================================================== -->
+    <!-- 使用流程 -->
     <section class="section">
         <div class="container">
             <div class="section-head">
                 <div>
                     <span class="eyebrow">怎么用</span>
-                    <h2 class="section-head__title" style="margin-top:10px">四步，四分钟</h2>
+                    <h2 style="margin-top:10px">四步，四分钟</h2>
                 </div>
             </div>
-
             <div class="steps">
-                <div class="step">
-                    <div class="step__no">1</div>
-                    <div class="step__title">选服务</div>
-                    <p class="step__desc">按大小选服务，价格就写在卡片上。</p>
-                </div>
-                <div class="step">
-                    <div class="step__no">2</div>
-                    <div class="step__title">填报信息</div>
-                    <p class="step__desc">填驿站、取件码和想送到的时间。取件码只有接单的同学看得到。</p>
-                </div>
-                <div class="step">
-                    <div class="step__no">3</div>
-                    <div class="step__title">在线支付</div>
-                    <p class="step__desc">提交订单，付完款就排进接单队列。</p>
-                </div>
-                <div class="step">
-                    <div class="step__no">4</div>
-                    <div class="step__title">楼下收货</div>
-                    <p class="step__desc">随时能看到进度，送到时对一下取件码就行。</p>
-                </div>
+                <div class="step"><div class="step__no">1</div><div class="step__title">选服务</div><p class="step__desc">按大小选服务，价格写在卡片上，库存为 0 会显示「已售罄」。</p></div>
+                <div class="step"><div class="step__no">2</div><div class="step__title">填报信息</div><p class="step__desc">填驿站、取件码和期望送达时段，取件码只有接单的同学看得到。</p></div>
+                <div class="step"><div class="step__no">3</div><div class="step__title">在线支付</div><p class="step__desc">提交订单，付完款就排进接单队列，未发货前可随时取消。</p></div>
+                <div class="step"><div class="step__no">4</div><div class="step__title">楼下收货</div><p class="step__desc">随时能看到进度，送到后确认收货即可完成订单。</p></div>
             </div>
         </div>
     </section>
 
-    <!-- ==================================================================
-         六、底部行动区
-         ================================================================== -->
-    <section class="section--tight" style="padding-bottom:80px">
+    <!-- 底部行动区 -->
+    <section class="section--tight" style="padding-bottom:72px">
         <div class="container">
-            <div class="card card--pad" style="background:var(--brand);border:none;color:#fff;padding:44px">
-                <div class="row row--between" style="flex-wrap:wrap;gap:24px">
+            <div class="card" style="background:linear-gradient(140deg,#0d5236,#0e5a38 55%,#17784b);border:none;color:#fff;padding:40px 44px">
+                <div class="row row--between row--wrap" style="gap:24px">
                     <div>
-                        <h2 style="font-size:26px;letter-spacing:-.02em">今天已经有 <span id="ctaLeft">—</span> 个包裹被送到楼下</h2>
+                        <h2 style="font-size:26px;color:#fff">今天已经有 <span id="ctaLeft">—</span> 个包裹被送到楼下</h2>
                         <p style="margin-top:8px;opacity:.85;font-size:14.5px;max-width:520px">
-                            每项服务每天能接的单有限，下单时占掉名额，取消会退回来，
-                            不会出现付了钱没人接的情况。
+                            每项服务每天能接的单有限，下单时占掉名额，取消会退回来，不会出现付了钱没人接的情况。
                         </p>
                     </div>
-                    <a class="btn btn--lg" href="services.html" style="background:#fff;color:#12693f">
-                        马上去下单
-                    </a>
+                    <a class="btn btn--lg" href="services.html" style="background:#fff;color:#0e5a38">马上去下单</a>
                 </div>
             </div>
         </div>
     </section>
-
 </main>
 
 <div id="app-footer"></div>
 
-<script src="assets/js/data.js"></script>
-<script src="assets/js/config.js"></script>
+<script src="assets/js/api.js"></script>
 <script src="assets/js/app.js"></script>
 <script>
-    /* ==========================================================================
-       首页脚本
-       --------------------------------------------------------------------------
-       首页需要的东西就三块：顶部三个数字、四个分类卡、六张热门服务卡。
-       数据全部来自 window.SHOP_DATA，不写死任何业务数据 ——
-       换一次导出数据，首页内容自动跟着变。
-       ========================================================================== */
-    (function () {
-        var S = App.DB.services || [];
-        var C = App.DB.categories || [];
-        var stats = App.DB.stats || {};
-        var ov = stats.overview || {};
+(function () {
+    App.mount('home');
 
-        App.Layout.mount('home');
-
-        /* ---------- 1. 顶部三个数字 ---------- */
+    /* 1. 公示统计 */
+    API.get('/api/stats/public').then(function (s) {
         document.getElementById('heroMeta').innerHTML =
-            '<div class="hero__meta-item"><strong>' + ov.totalOrders + '</strong><span>累计订单</span></div>' +
-            '<div class="hero__meta-item"><strong>' + ov.serviceCount + '</strong><span>在售服务</span></div>' +
-            '<div class="hero__meta-item"><strong>' + (ov.finishRate || 0) + '%</strong><span>按时完成率</span></div>';
-
-        /* ---------- 2. 数据条 ---------- */
+            '<div class="hero__meta-item"><strong>' + s.totalOrders + '</strong><span>累计订单</span></div>' +
+            '<div class="hero__meta-item"><strong>' + s.serviceCount + '</strong><span>在售服务</span></div>' +
+            '<div class="hero__meta-item"><strong>' + (s.finishRate || 0) + '%</strong><span>完成率</span></div>';
         document.getElementById('statBar').innerHTML =
-            '<div class="stat-bar__item"><strong>' + ov.totalOrders + '</strong><span>累计订单</span></div>' +
-            '<div class="stat-bar__item"><strong>' + ov.serviceCount + '</strong><span>服务项目</span></div>' +
-            '<div class="stat-bar__item"><strong>' + ov.customerCount + '</strong><span>注册顾客</span></div>' +
-            '<div class="stat-bar__item"><strong>' + ov.todayOrders + '</strong><span>今日新增订单</span></div>';
+            '<div class="stat-bar__item"><strong>' + s.totalOrders + '</strong><span>累计订单</span></div>' +
+            '<div class="stat-bar__item"><strong>' + s.serviceCount + '</strong><span>在售服务</span></div>' +
+            '<div class="stat-bar__item"><strong>' + s.customerCount + '</strong><span>注册顾客</span></div>' +
+            '<div class="stat-bar__item"><strong>' + s.todayOrders + '</strong><span>今日新增订单</span></div>';
+        document.getElementById('ctaLeft').textContent = s.todayOrders || 0;
+    }).catch(function () {});
 
-        /* ---------- 3. 首屏那张订单卡：取一条真实待处理任务 ---------- */
-        var pending = (stats.pending && stats.pending[0]) || null;
-        if (pending) {
-            document.getElementById('heroCode').textContent = pending.pickupCode || '—';
-            document.getElementById('heroStation').textContent =
-                (pending.stationName || '') + ' · ' + (pending.expressCompany || '');
-        } else {
-            document.getElementById('heroCode').textContent = '暂无任务';
-        }
-
-        /* ---------- 4. 分类卡 ----------
-           只列"有主服务"的分类。serviceCount 是后端算好的主服务数量，
-           "送货上楼"这类全是加购项的分类算出来是 0，就不会出现在这里 ——
-           首页不需要知道哪个分类该隐藏，数据自己说话。 */
-        var CAT_ICON = { 1: 'box', 2: 'cart', 3: 'truck', 4: 'home' };
-        var CAT_DESC = {
-            1: '手机壳、文件、单本书，巴掌大小',
-            2: '鞋盒大小：鞋子、零食礼盒、秋冬衣物',
-            3: '牛奶、洗衣液、整箱纸巾，需两人抬',
-            4: '被子、行李箱、床垫、全身镜'
-        };
-
-        document.getElementById('catGrid').innerHTML = C.filter(function (c) {
-            return (c.serviceCount === undefined || c.serviceCount === null) ? true : c.serviceCount > 0;
-        }).map(function (c) {
+    /* 2. 分类 */
+    var CAT_DESC = {
+        '小件代取': '手机壳、文件、单本书，巴掌大小',
+        '中件代取': '鞋盒大小：鞋子、零食礼盒、秋冬衣物',
+        '大件代取': '牛奶、洗衣液、整箱纸巾，需两人抬',
+        '超大件代取': '被子、行李箱、床垫、全身镜'
+    };
+    API.get('/api/categories').then(function (cats) {
+        var list = cats.filter(function (c) { return c.serviceCount === undefined || c.serviceCount === null || c.serviceCount > 0; });
+        document.getElementById('catGrid').innerHTML = list.map(function (c) {
             return '<a class="cat-card" href="services.html?cat=' + c.id + '">' +
-                '<div class="cat-card__icon">' + App.icon(CAT_ICON[c.id] || 'box') + '</div>' +
+                '<div class="cat-card__icon">' + App.icon(App.catIcon(c.id, c.categoryName), 20) + '</div>' +
                 '<div class="cat-card__name">' + App.esc(c.categoryName) + '</div>' +
-                '<div class="cat-card__desc">' + App.esc(CAT_DESC[c.id] || '校园代取服务') + '</div>' +
-                '<span class="cat-card__link">查看服务 ' +
-                '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" ' +
-                'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
-                '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></span>' +
-                '</a>';
-        }).join('');
+                '<div class="cat-card__desc">' + App.esc(CAT_DESC[c.categoryName] || '校园代取服务') + '</div>' +
+                '<span class="cat-card__link">查看服务 ' + App.icon('arrowRight', 13) + '</span></a>';
+        }).join('') || App.empty('暂无服务分类', '');
+    }).catch(function (e) {
+        document.getElementById('catGrid').innerHTML = App.empty('分类加载失败', e.message);
+    });
 
-        /* ---------- 5. 热门服务：按销量榜取前 6，销量榜查不到的用其他服务补齐 ---------- */
-        var top = stats.productTop || [];
-        var hot = [];
-
-        top.forEach(function (t) {
-            var svc = S.filter(function (s) { return s.id === t.productId; })[0];
-            if (svc && hot.length < 6) {
-                hot.push({ svc: svc, sold: t.qty });
-            }
-        });
-
-        S.forEach(function (s) {
-            if (hot.length >= 6) return;
-            var exists = hot.some(function (h) { return h.svc.id === s.id; });
-            if (!exists && s.status === 'ON_SALE') {
-                hot.push({ svc: s, sold: s.salesCount || 0 });
-            }
-        });
-
-        /* 卡片结构由 App.UI.serviceCard 统一渲染，服务大厅列表用的是同一份代码 */
-        document.getElementById('hotGrid').innerHTML = hot.map(function (h) {
-            return App.UI.serviceCard(h.svc, h.sold);
-        }).join('');
-
-        /* ---------- 6. 底部横幅：今日已送达的包裹数 ---------- */
-        document.getElementById('ctaLeft').textContent = ov.todayOrders || 0;
-    })();
+    /* 3. 热销服务 */
+    API.get('/api/products?status=ON_SALE&sort=salesDesc&page=1&size=6').then(function (data) {
+        var list = data.list || [];
+        document.getElementById('hotGrid').innerHTML = list.length
+            ? list.map(App.productCard).join('')
+            : App.empty('暂无在售服务', '');
+        if (list[0]) {
+            document.getElementById('heroCardName').textContent = list[0].productName;
+            document.getElementById('heroCardPrice').textContent = App.money(list[0].price);
+        }
+    }).catch(function (e) {
+        document.getElementById('hotGrid').innerHTML = App.empty('服务加载失败', e.message);
+    });
+})();
 </script>
-
 </body>
 </html>

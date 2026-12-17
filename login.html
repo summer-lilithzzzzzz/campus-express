@@ -4,157 +4,132 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>登录 · 校园快递代取</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2312693f'/%3E%3Cpath d='M12 5l6 3.2v7.6L12 19l-6-3.2V8.2L12 5z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230e5a38'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
-
 <div id="app-nav"></div>
 
 <main>
     <div class="auth-wrap">
-        <div class="auth-card">
-            <h1 class="auth-card__title">欢迎回来</h1>
-            <p class="auth-card__sub">登录后可以查看订单进度、管理待取清单</p>
-
-            <form class="stack" id="loginForm" style="gap:16px;margin-top:24px" autocomplete="off">
-                <div class="field">
-                    <label class="field__label" for="username">账号</label>
-                    <input class="input" id="username" name="username" placeholder="例如 zhangsan" autocomplete="username">
-                </div>
-
-                <div class="field">
-                    <label class="field__label" for="password">密码</label>
-                    <input class="input" id="password" name="password" type="password"
-                           placeholder="演示口令：Campus@2026" autocomplete="current-password">
-                </div>
-
-                <button class="btn btn--primary btn--block btn--lg" type="submit" id="btnLogin">登录</button>
-            </form>
-
-            <div class="note note--info" style="margin-top:18px">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="1.8" stroke-linecap="round">
-                    <circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/>
-                </svg>
-                <span>演示环境账号口令统一为 <b class="mono">Campus@2026</b>，
-                    学生账号为 <b class="mono">zhangsan</b>、<b class="mono">lisi</b> 或
-                    <b class="mono">stu01</b> – <b class="mono">stu58</b>。</span>
+        <!-- 左侧品牌区 -->
+        <section class="auth-side">
+            <div class="auth-side__inner">
+                <span class="eyebrow" style="color:#ffd58a"><span class="dot"></span>Campus Express</span>
+                <h2>把快递交给我们，<br>把时间留给课堂。</h2>
+                <p>从驿站到宿舍楼下，在线预约、支付、跟踪订单进度，全流程在达梦数据库上跑通。</p>
+                <ul class="auth-points" id="authPoints">
+                    <li>【下单】小件 / 中件 / 大件 / 超大件，支持送货上楼与加急</li>
+                    <li>【支付】待支付 → 待接单 → 代取中 → 已完成，进度随时可查</li>
+                    <li>【管理】超级管理员管用户与数据，普通管理员管商品、订单与顾客</li>
+                </ul>
             </div>
+        </section>
 
-            <hr class="hr">
+        <!-- 右侧表单区 -->
+        <section class="auth-form-side">
+            <div class="auth-card">
+                <h1>欢迎回来</h1>
+                <p class="auth-card__sub">登录后可以下单、查看订单进度，管理员可进入管理后台。</p>
 
-            <p class="text-sm text-muted" style="margin-bottom:10px">快速体验（点一下自动填好）</p>
-            <div class="stack" id="demoList" style="gap:8px"></div>
+                <form id="loginForm" autocomplete="off" novalidate>
+                    <div class="field">
+                        <label class="field__label" for="username">账号</label>
+                        <input class="input" id="username" name="username" placeholder="例如 zhangsan / manager / admin" autocomplete="username">
+                    </div>
+                    <div class="field" style="margin-top:14px">
+                        <label class="field__label" for="password">密码</label>
+                        <input class="input" id="password" name="password" type="password"
+                               placeholder="演示口令：Campus@2026" autocomplete="current-password">
+                    </div>
+                    <div class="auth-err" id="loginErr" role="alert"></div>
+                    <button class="btn btn--primary btn--lg btn--block" type="submit" id="btnLogin">登录</button>
+                </form>
 
-            <p class="text-sm text-muted" style="margin-top:18px;text-align:center">
-                还没有账号？<a href="services.html">先逛逛服务大厅</a>
-            </p>
-        </div>
+                <div class="demo-accounts">
+                    <div class="demo-accounts__title">快速体验（点一下自动填好账号与口令）</div>
+                    <div class="chips" id="demoChips">
+                        <button type="button" class="chip" data-u="zhangsan" data-p="Campus@2026">顾客 zhangsan</button>
+                        <button type="button" class="chip" data-u="manager" data-p="Campus@2026">普通管理员 manager</button>
+                        <button type="button" class="chip" data-u="admin" data-p="Campus@2026">超级管理员 admin</button>
+                    </div>
+                    <p class="tiny muted mt-3" style="line-height:1.7">
+                        演示账号口令统一为 <span class="mono">Campus@2026</span>；连续输错 5 次口令，账号会被锁定 30 分钟。
+                    </p>
+                </div>
+
+                <p class="small muted mt-4" style="text-align:center">
+                    还没有账号？<a href="services.html">先逛逛服务大厅</a>
+                </p>
+            </div>
+        </section>
     </div>
 </main>
 
 <div id="app-footer"></div>
 
-<script src="assets/js/data.js"></script>
-<script src="assets/js/config.js"></script>
+<script src="assets/js/api.js"></script>
 <script src="assets/js/app.js"></script>
 <script>
-    /* ==========================================================================
-       登录页
-       --------------------------------------------------------------------------
-       静态站的"登录"只是把选中的账号对象存进 localStorage，没有任何服务端参与。
-       真实系统（shop-system）的流程是：
-         POST /api/login → 校验 BCrypt 密文 → 签发 JWT → 后续请求带 Authorization 头
-       这里保留同样的"账号 + 口令"形式，让演示体验接近真实系统。
-       ========================================================================== */
-    (function () {
-        App.Layout.mount('login');
+(function () {
+    App.mount('');
 
-        var redirect = App.qs('redirect') || '';
+    var params = App.params();
+    var rawNext = params.get('next') || '';
+    /* 只允许跳回本站的 .html 页面，避免被构造成外站跳转 */
+    var next = /^[a-zA-Z0-9_\-]+\.html(\?[^#]*)?$/.test(rawNext) ? rawNext : '';
 
-        /* 已经登录就不用再登了 */
-        var u = App.Auth.user();
-        if (u) {
-            goNext(u);
-            return;
-        }
+    function homeOf(roleCode) {
+        if (next) return next;
+        if (roleCode === 'SUPER_ADMIN') return 'dashboard.html';
+        if (roleCode === 'ADMIN') return 'admin.html';
+        return 'index.html';
+    }
 
-        /* ---------- 演示账号快捷填充 ---------- */
-        var accounts = App.DB.accounts || [];
-        var preferred = ['zhangsan', 'lisi'];
+    /* 已登录：直接回目标页 */
+    if (API.isLogin()) {
+        location.replace(homeOf(API.role()));
+        return;
+    }
 
-        var picks = preferred.map(function (name) {
-            return accounts.filter(function (a) { return a.username === name; })[0];
-        }).filter(Boolean);
+    var $ = function (id) { return document.getElementById(id); };
+    var err = $('loginErr');
+    var btn = $('btnLogin');
 
-        document.getElementById('demoList').innerHTML = picks.map(function (a) {
-            return '<button type="button" class="demo-account" data-user="' + App.esc(a.username) + '">' +
-                '<span><b>' + App.esc(a.realName) + '</b>' +
-                ' <span class="text-muted">· ' + App.esc(a.roleName) + '</span></span>' +
-                '<code>' + App.esc(a.username) + '</code>' +
-                '</button>';
-        }).join('');
+    /* 演示账号快捷填充 */
+    $('demoChips').addEventListener('click', function (e) {
+        var chip = e.target.closest('.chip');
+        if (!chip) return;
+        $('username').value = chip.getAttribute('data-u');
+        $('password').value = chip.getAttribute('data-p');
+        err.textContent = '';
+        $('password').focus();
+    });
 
-        document.getElementById('demoList').addEventListener('click', function (e) {
-            var btn = e.target.closest('.demo-account');
-            if (!btn) return;
-            document.getElementById('username').value = btn.dataset.user;
-            document.getElementById('password').value = App.DEMO_PASSWORD;
-            document.getElementById('password').focus();
-        });
+    $('loginForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        err.textContent = '';
+        var username = $('username').value.trim();
+        var password = $('password').value;
+        if (!username) { err.textContent = '请输入账号'; $('username').focus(); return; }
+        if (!password) { err.textContent = '请输入密码'; $('password').focus(); return; }
 
-        /* ---------- 提交 ---------- */
-        document.getElementById('loginForm').addEventListener('submit', function (e) {
-            e.preventDefault();
-
-            var username = document.getElementById('username').value.trim();
-            var password = document.getElementById('password').value;
-
-            if (!username) {
-                App.UI.toast('请输入账号', 'err');
-                return;
-            }
-
-            var res = App.Auth.login(username, password);
-            if (!res.ok) {
-                App.UI.toast(res.msg, 'err');
-                return;
-            }
-
-            App.UI.toast('登录成功，欢迎 ' + res.user.realName, 'ok');
-            setTimeout(function () { goNext(res.user); }, 400);
-
-            /* 兜底：个别内嵌预览器会拦截 location.href 跳转（不是浏览器标准行为，
-               但演示器、沙箱 iframe 里确实会遇到）。1.2 秒后如果人还在这页，
-               就在卡片底部给一个能点的链接，不至于卡死在登录页。 */
-            setTimeout(function () { offerManualJump(res.user); }, 1200);
-        });
-
-        /* 登录后去哪：一般回原来的页面或"我的中心"；
-           管理账号没有顾客档案，直接去运营后台更顺手。 */
-        function nextUrl(user) {
-            if (redirect) return redirect;
-            var isAdmin = user.roleCode === 'SUPER_ADMIN' || user.roleCode === 'ADMIN';
-            return isAdmin ? 'dashboard.html' : 'member.html';
-        }
-
-        function goNext(user) {
-            location.href = nextUrl(user);
-        }
-
-        function offerManualJump(user) {
-            if (document.getElementById('manualJump')) return;
-            var box = document.createElement('div');
-            box.id = 'manualJump';
-            box.className = 'note note--info';
-            box.style.marginTop = '14px';
-            box.innerHTML = '已登录。如果页面没有自动跳转，' +
-                '<a href="' + App.esc(nextUrl(user)) + '"><b>点这里继续 →</b></a>';
-            document.querySelector('.auth-card').appendChild(box);
-        }
-    })();
+        btn.disabled = true;
+        btn.textContent = '登录中…';
+        API.post('/api/login', { username: username, password: password }, { noRedirect: true })
+            .then(function (d) {
+                API.setSession(d);
+                App.toast('登录成功，欢迎 ' + (d.realName || d.username), 'ok');
+                setTimeout(function () { location.href = homeOf(d.roleCode); }, 350);
+            })
+            .catch(function (ex) {
+                err.textContent = ex.message || '登录失败，请检查账号与密码';
+                btn.disabled = false;
+                btn.textContent = '登录';
+                $('password').select();
+            });
+    });
+})();
 </script>
-
 </body>
 </html>
