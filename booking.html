@@ -42,12 +42,20 @@
     var wrap = $('wrap');
     var items = [];
     var addons = [];
+    var upAddon = null;
+    var upstairsOn = false;
     var chosenAddons = {};
     var floor = 0;
     var quote = null;
+    var quoteSeq = 0;
     var profile = null;
 
     var STATIONS = ['东区菜鸟驿站', '西区驿站', '南区快递柜'];
+
+    /* 送货上楼是"按层计价"的入口，不是固定价加购项：勾选后在原位选楼层，金额由后端试算 */
+    function isUpstairs(a) {
+        return !!a && (a.productCode === 'S009' || String(a.productName || '').indexOf('送货上楼') === 0);
+    }
 
     function fail(msg, desc) {
         wrap.innerHTML = '<div class="card">' + App.empty(msg, desc || '返回上一页重试') + '</div>';
@@ -81,6 +89,8 @@
     ]).then(function (res) {
         profile = res[1];
         addons = res[2] || [];
+        upAddon = addons.filter(isUpstairs)[0] || null;
+        addons = addons.filter(function (a) { return !isUpstairs(a); });
         if (!items.length) {
             fail('没有可结算的服务', '购物车是空的，先去选一项服务');
             return;
@@ -104,10 +114,27 @@
             '<div id="itemRows">' + items.map(itemRow).join('') + '</div>' +
             '</div>' +
 
-            /* 可选附加 */
-            (addons.length && hasService ?
+            /* 可选附加：送货上楼勾选后立刻在卡片内选楼层，其余加购项保持固定价 */
+            ((addons.length || upAddon) && hasService ?
                 '<div class="panel mt-4"><div class="panel__head"><h3>可选附加</h3><span class="small muted">可与代取服务一起提交</span></div>' +
-                '<div class="panel__body" id="addonList">' + addons.map(function (a) {
+                '<div class="panel__body" id="addonList">' +
+                (upAddon ?
+                    '<div style="padding:2px 0 8px' + (addons.length ? ';border-bottom:1px solid var(--line)' : '') + '">' +
+                    '<label class="row" style="padding:6px 0;cursor:pointer;justify-content:space-between;gap:10px">' +
+                    '<span class="row" style="align-items:flex-start">' +
+                    '<input type="checkbox" id="upstairsOn" style="width:16px;height:16px;margin-top:3px">' +
+                    '<span><strong style="font-size:14px">' + App.esc(upAddon.productName) + '</strong>' +
+                    '<span class="small muted" style="display:block">' + App.esc(upAddon.serviceSpec || '宿舍楼下 → 宿舍门口，按楼层与整单件量阶梯计价') + '</span></span></span>' +
+                    '<span class="badge badge--accent" id="upstairsBadge">按层计价</span></label>' +
+                    '<div id="floorBox" style="display:none;margin:6px 0 2px 26px">' +
+                    '<div class="row row--wrap" style="gap:8px">' +
+                    '<label class="field__label" for="floor">送到几层<span class="req">*</span></label>' +
+                    '<select class="select" id="floor" style="max-width:150px">' +
+                    '<option value="">请选择楼层</option>' +
+                    [2, 3, 4, 5, 6].map(function (n) { return '<option value="' + n + '">送到 ' + n + ' 楼</option>'; }).join('') +
+                    '</select>' +
+                    '<span class="small muted" id="upHint"></span></div></div></div>' : '') +
+                addons.map(function (a) {
                     return '<label class="row" style="padding:8px 0;cursor:pointer;justify-content:space-between">' +
                         '<span class="row"><input type="checkbox" data-addon="' + a.id + '" style="width:16px;height:16px">' +
                         '<span><strong style="font-size:14px">' + App.esc(a.productName) + '</strong>' +
@@ -141,12 +168,6 @@
             '<select class="select" id="expectTime">' +
             '<option>今天 12:00-14:00</option><option>今天 16:00-18:00</option>' +
             '<option>今天 18:00-20:00</option><option>明天 12:00-14:00</option></select></div>' +
-            '<div class="field"><label class="field__label">送货上楼</label>' +
-            '<select class="select" id="floor">' +
-            '<option value="0">只送到楼下（免费）</option>' +
-            '<option value="2">送到 2 楼</option><option value="3">送到 3 楼</option>' +
-            '<option value="4">送到 4 楼</option><option value="5">送到 5 楼</option><option value="6">送到 6 楼</option>' +
-            '</select></div>' +
             '<div class="field span-2"><label class="field__label">备注</label>' +
             '<input class="input" id="remark" placeholder="例如：两件包裹，其中一件易碎" maxlength="200"></div>' +
             '</div>' +
@@ -200,16 +221,31 @@
         }
 
         wrap.addEventListener('change', function (e) {
+            if (e.target.id === 'upstairsOn') {
+                upstairsOn = e.target.checked;
+                var box = $('floorBox');
+                if (box) box.style.display = upstairsOn ? '' : 'none';
+                if (!upstairsOn) {
+                    floor = 0;
+                    var sel = $('floor');
+                    if (sel) sel.value = '';
+                } else {
+                    var sel2 = $('floor');
+                    if (sel2) sel2.focus();
+                }
+                refreshFee();
+                return;
+            }
+            if (e.target.id === 'floor') {
+                floor = Number(e.target.value) || 0;
+                refreshFee();
+                return;
+            }
             var cb = e.target.closest('[data-addon]');
             if (cb) {
                 chosenAddons[cb.getAttribute('data-addon')] = cb.checked;
                 refreshFee();
             }
-        });
-
-        $('floor').addEventListener('change', function () {
-            floor = Number(this.value) || 0;
-            refreshFee();
         });
 
         $('btnSubmit').addEventListener('click', submit);
@@ -232,45 +268,81 @@
 
     function refreshFee() {
         var base = feeTotal();
+        var seq = ++quoteSeq;
         var rows = '<div class="summary__row"><span>服务小计</span><span>' + App.money(base) + '</span></div>';
-        var up = 0;
+        var feeBox = $('feeRows');
+        var totalEl = $('payTotal');
+        var badge = $('upstairsBadge');
+        var hint = $('upHint');
 
-        if (floor >= 2) {
-            var box = $('feeRows');
-            if (box) box.innerHTML = rows + '<div class="summary__row"><span>上楼费</span><span class="muted">试算中…</span></div>';
-            API.post('/api/orders/upstairs-quote', { items: currentItems(), floor: floor }).then(function (q) {
-                quote = q;
-                if (q && q.allowed && q.applied) {
-                    up = Number(q.amount || 0);
-                    var b2 = $('feeRows');
-                    if (!b2) return;
-                    b2.innerHTML = '<div class="summary__row"><span>服务小计</span><span>' + App.money(base) + '</span></div>' +
-                        '<div class="summary__row"><span>送货上楼（' + floor + ' 层）</span><span>' + App.money(up) + '</span></div>' +
-                        '<div class="summary__row" style="padding-top:0"><span class="tiny muted">' + App.esc(q.message || '') + '</span></div>';
-                    var t = $('payTotal');
-                    if (t) t.textContent = App.money(base + up);
-                } else {
-                    quote = q;
-                    var b3 = $('feeRows');
-                    if (!b3) return;
-                    b3.innerHTML = '<div class="summary__row"><span>服务小计</span><span>' + App.money(base) + '</span></div>' +
-                        '<div class="summary__row"><span class="small" style="color:var(--danger)">' + App.esc((q && q.message) || '当前订单不支持上楼') + '</span><span>—</span></div>';
-                    var t2 = $('payTotal');
-                    if (t2) t2.textContent = App.money(base);
-                }
-            }).catch(function (e) {
-                var b4 = $('feeRows');
-                if (b4) b4.innerHTML = rows + '<div class="summary__row"><span class="small" style="color:var(--danger)">上楼费试算失败</span><span>—</span></div>';
-                var t3 = $('payTotal');
-                if (t3) t3.textContent = App.money(base);
-            });
+        /* 没勾选上楼：只显示服务与已选加购项 */
+        if (!upstairsOn) {
+            quote = null;
+            if (badge) badge.textContent = '按层计价';
+            if (hint) { hint.style.color = ''; hint.textContent = ''; }
+            if (feeBox) feeBox.innerHTML = rows;
+            if (totalEl) totalEl.textContent = App.money(base);
             return;
         }
+
+        /* 已勾选上楼但还没选楼层：提示先选楼层，不计费 */
+        if (floor < 2) {
+            quote = null;
+            if (badge) badge.textContent = '待选楼层';
+            if (hint) { hint.style.color = ''; hint.textContent = '请选择 2~6 层，费用按楼层实时试算'; }
+            if (feeBox) feeBox.innerHTML = rows +
+                '<div class="summary__row"><span>送货上楼</span><span class="muted">请选择楼层</span></div>';
+            if (totalEl) totalEl.textContent = App.money(base);
+            return;
+        }
+
         quote = null;
-        var box0 = $('feeRows');
-        if (box0) box0.innerHTML = rows;
-        var total0 = $('payTotal');
-        if (total0) total0.textContent = App.money(base);
+        if (badge) badge.textContent = '试算中…';
+        if (hint) { hint.style.color = ''; hint.textContent = '上楼费试算中…'; }
+        if (feeBox) feeBox.innerHTML = rows +
+            '<div class="summary__row"><span>送货上楼（' + floor + ' 层）</span><span class="muted">试算中…</span></div>';
+        if (totalEl) totalEl.textContent = App.money(base);
+
+        API.post('/api/orders/upstairs-quote', { items: currentItems(), floor: floor }).then(function (q) {
+            if (seq !== quoteSeq || !upstairsOn) return;
+            quote = q;
+            if (q && q.allowed && q.applied) {
+                var up = Number(q.amount || 0);
+                var b1 = $('upstairsBadge');
+                if (b1) b1.textContent = '+' + App.money(up);
+                var h1 = $('upHint');
+                if (h1) { h1.style.color = ''; h1.textContent = q.message || ''; }
+                var f1 = $('feeRows');
+                if (f1) f1.innerHTML = rows +
+                    '<div class="summary__row"><span>送货上楼（' + floor + ' 层）</span><span>' + App.money(up) + '</span></div>' +
+                    '<div class="summary__row" style="padding-top:0"><span class="tiny muted">' + App.esc(q.message || '') + '</span></div>';
+                var t1 = $('payTotal');
+                if (t1) t1.textContent = App.money(base + up);
+            } else {
+                var msg = (q && q.message) || '当前订单不支持送上楼';
+                var b2 = $('upstairsBadge');
+                if (b2) b2.textContent = '不可用';
+                var h2 = $('upHint');
+                if (h2) { h2.style.color = 'var(--danger)'; h2.textContent = msg; }
+                var f2 = $('feeRows');
+                if (f2) f2.innerHTML = rows +
+                    '<div class="summary__row"><span class="small" style="color:var(--danger)">' + App.esc(msg) + '</span><span>—</span></div>';
+                var t2 = $('payTotal');
+                if (t2) t2.textContent = App.money(base);
+            }
+        }).catch(function (e) {
+            if (seq !== quoteSeq || !upstairsOn) return;
+            quote = null;
+            var b3 = $('upstairsBadge');
+            if (b3) b3.textContent = '—';
+            var h3 = $('upHint');
+            if (h3) { h3.style.color = 'var(--danger)'; h3.textContent = (e && e.message) || '上楼费试算失败'; }
+            var f3 = $('feeRows');
+            if (f3) f3.innerHTML = rows +
+                '<div class="summary__row"><span class="small" style="color:var(--danger)">上楼费试算失败</span><span>—</span></div>';
+            var t3 = $('payTotal');
+            if (t3) t3.textContent = App.money(base);
+        });
     }
 
     /* 4. 提交 */
@@ -288,8 +360,12 @@
         if (addr.length < 4) return err.textContent = '请填写完整的收货地址（楼栋 + 房间号）', $('receiverAddress').classList.add('is-error');
         if (!code) return err.textContent = '请填写取件码';
 
-        if (floor >= 2 && quote && !quote.allowed) {
-            return err.textContent = (quote.message || '当前订单不支持楼上');
+        if (upstairsOn) {
+            if (floor < 2) return err.textContent = '已勾选送货上楼，请选择送到几层（2~6 层）';
+            if (!quote) return err.textContent = '上楼费正在试算，请稍候再提交';
+            if (!quote.allowed || !quote.applied) {
+                return err.textContent = quote.message || '当前订单不支持送上楼，请取消勾选或调整服务项目';
+            }
         }
 
         var payload = {
@@ -303,7 +379,7 @@
             stationName: station,
             expectTime: $('expectTime').value,
             remark: $('remark').value.trim(),
-            upstairsFloor: floor,
+            upstairsFloor: upstairsOn ? floor : 0,
             fromCart: fromCart
         };
 
