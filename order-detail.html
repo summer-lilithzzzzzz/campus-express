@@ -1,4 +1,16 @@
 <!DOCTYPE html>
+<!--
+    订单详情页（顾客本人或管理员可访问）
+    地址：order-detail.html?id=订单ID；带 ?new=1 表示刚下单成功，顶部显示绿色提示条。
+    数据：GET /api/orders/{id} 返回订单头与明细 items；Service 会校验归属权，越权返回 403。
+    展示内容：
+      订单头：编号、下单时间、状态、支付状态；
+      代取进度时间线：提交订单 -> 完成支付 -> 开始代取 -> 送达完成；已取消订单单独显示提交、支付、已取消三步；
+      服务明细表：代取服务、加购项、上楼费三种类型，单价和名称是下单时的快照；
+      右侧：收货与取件信息、可执行操作按钮。
+    操作按钮按角色和当前状态生成，调用 POST /api/orders/{id}/{act}，取消有二次确认。
+    依赖脚本：assets/js/api.js、assets/js/app.js（App.guard 校验三种角色，App.mount('orders')）。
+-->
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -111,14 +123,16 @@
             return '<div class="empty"><div class="empty__title">没有明细数据</div></div>';
         }
         return '<div class="table-wrap"><table class="table">' +
-            '<thead><tr><th>项目</th><th>类型</th><th class="num">单价</th><th class="num">数量</th><th class="num">小计</th></tr></thead><tbody>' +
+            '<thead><tr><th>项目</th><th>取件码</th><th>类型</th><th class="num">单价</th><th class="num">数量</th><th class="num">小计</th></tr></thead><tbody>' +
             items.map(function (it) {
                 var tp = ITEM_TYPE[it.itemType] || { t: it.itemTypeText || '服务', c: 'line' };
                 var sub = it.subtotal !== null && it.subtotal !== undefined ? it.subtotal : (Number(it.price || 0) * Number(it.quantity || 0));
+                var isService = (it.itemType || 'SERVICE') === 'SERVICE';
                 return '<tr>' +
                     '<td><b>' + App.esc(it.productName) + '</b>' +
                     '<span class="sub">' + App.esc(it.productUnit || it.serviceSpec || '') +
                     (it.stationName ? ' · ' + App.esc(it.stationName) : '') + '</span></td>' +
+                    '<td class="mono">' + (isService ? App.esc(it.pickupCode || '—') : '<span class="muted">—</span>') + '</td>' +
                     '<td><span class="badge badge--' + tp.c + '">' + App.esc(it.itemTypeText || tp.t) + '</span></td>' +
                     '<td class="num">' + App.money(it.price) + '</td>' +
                     '<td class="num">× ' + it.quantity + '</td>' +
@@ -136,6 +150,12 @@
         var items = d.items || [];
         var acts = actionsFor(o);
         var addr = (o.receiverAddress || '') + (o.upstairsFloor && o.upstairsFloor > 0 ? '（送货上楼至 ' + o.upstairsFloor + ' 层）' : '');
+        /* 取件码按代取项目展示：每个 SERVICE 明细各有一个码 */
+        var codes = items.filter(function (it) { return (it.itemType || 'SERVICE') === 'SERVICE' && it.pickupCode; })
+            .map(function (it) { return it.pickupCode; });
+        var codeHtml = (codes.length ? codes : (o.pickupCode ? [o.pickupCode] : []))
+            .map(function (c) { return '<b class="mono" style="color:var(--brand);font-size:15px">' + App.esc(c) + '</b>'; })
+            .join('<span class="muted"> / </span>') || '<span class="muted">—</span>';
 
         root.innerHTML =
             '<div class="cart-grid" style="grid-template-columns:minmax(0,1fr) 360px">' +
@@ -181,7 +201,7 @@
             dlItem('收货人', App.esc(o.receiverName || '—')) +
             dlItem('手机号', App.esc(o.receiverPhone || '—')) +
             dlItem('收货地址', App.esc(addr || '—')) +
-            dlItem('取件码', '<b class="mono" style="color:var(--brand);font-size:15px">' + esc(o.pickupCode) + '</b>') +
+            dlItem(codes.length > 1 ? '取件码（每项一个）' : '取件码', codeHtml) +
             dlItem('取件驿站', App.esc(o.stationName || '—')) +
             (o.expressCompany ? dlItem('快递公司', App.esc(o.expressCompany)) : '') +
             dlItem('期望送达', esc(o.expectTime)) +
