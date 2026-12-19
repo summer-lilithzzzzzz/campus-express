@@ -1,4 +1,22 @@
 <!DOCTYPE html>
+<!--
+    确认下单页（仅顾客可访问）
+    入口：服务详情页"立即下单"（?productId=&qty=），或购物车"去结算"（?fromCart=1）。
+    加载：
+      1. 从购物车或服务详情读取要买的服务 items；
+      2. GET /api/me/profile 读取本人档案，预填收货人、手机号、地址；
+      3. GET /api/products/addons 读取加购项，"送货上楼"按层计价，其余加购项固定价。
+    费用：
+      主服务与固定价加购项在前端合计；勾选送货上楼并选择楼层后，
+      调用 POST /api/orders/upstairs-quote 试算上楼费。
+      quoteSeq 用来丢弃过期响应，避免较早的试算结果覆盖较新的结果。
+    提交：
+      前端只做必填与格式检查（收货人、11 位手机号、地址至少 4 个字符、每个代取项目的取件码、楼层）；
+      取件码按代取项目分别填写在明细行内，随 items[i].pickupCode 提交；
+      调用 POST /api/orders/create-by-proc 强制走存储过程下单，
+      最终金额、库存校验、上楼费以服务端和数据库结果为准；成功后跳 order-detail.html?id=订单ID&new=1。
+    依赖脚本：assets/js/api.js、assets/js/app.js（App.guard 校验 CUSTOMER，App.mount('')）。
+-->
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -67,7 +85,8 @@
             return API.get('/api/cart').then(function (list) {
                 items = (list || []).map(function (c) {
                     return { productId: c.productId, productName: c.productName, price: Number(c.price),
-                        quantity: c.quantity, unit: c.unit, spec: c.serviceSpec, stock: c.stock, addon: false };
+                        quantity: c.quantity, unit: c.unit, spec: c.serviceSpec, stock: c.stock, addon: false,
+                        pickupCode: '' };
                 });
                 return null;
             });
@@ -77,7 +96,8 @@
         if (!pid) return Promise.reject(new Error('缺少服务编号'));
         return API.get('/api/products/' + pid).then(function (p) {
             items = [{ productId: p.id, productName: p.productName, price: Number(p.price),
-                quantity: Math.min(qty, Math.max(1, p.stock)), unit: p.unit, spec: p.serviceSpec, stock: p.stock, addon: !!p.isAddon }];
+                quantity: Math.min(qty, Math.max(1, p.stock)), unit: p.unit, spec: p.serviceSpec, stock: p.stock,
+                addon: !!p.isAddon, pickupCode: '' }];
             return null;
         });
     }
@@ -111,6 +131,7 @@
             '<div class="panel__head"><h3>服务明细</h3>' +
             (fromCart ? '<a class="small" href="cart.html">回购物车修改</a>' : '<span class="small muted">数量可调</span>') +
             '</div>' +
+            '<div class="small muted" style="padding:10px 18px 0">每个代取项目分别填写取件码，代取员按项目逐个取件</div>' +
             '<div id="itemRows">' + items.map(itemRow).join('') + '</div>' +
             '</div>' +
 
@@ -162,8 +183,6 @@
             '<div class="form-grid">' +
             '<div class="field"><label class="field__label">取件驿站<span class="req">*</span></label>' +
             '<select class="select" id="stationName">' + STATIONS.map(function (s) { return '<option value="' + s + '">' + s + '</option>'; }).join('') + '</select></div>' +
-            '<div class="field"><label class="field__label">取件码<span class="req">*</span></label>' +
-            '<input class="input" id="pickupCode" placeholder="例如 8-2-1043" maxlength="30"></div>' +
             '<div class="field"><label class="field__label">期望送达时段</label>' +
             '<select class="select" id="expectTime">' +
             '<option>今天 12:00-14:00</option><option>今天 16:00-18:00</option>' +
@@ -194,7 +213,13 @@
         return '<div class="cart-item" data-row="' + it.productId + '">' +
             '<div class="cart-item__icon">' + App.icon(App.catIcon(null, it.productName), 20) + '</div>' +
             '<div class="cart-item__main"><div class="cart-item__name">' + App.esc(it.productName) + '</div>' +
-            '<div class="cart-item__spec">' + App.esc(it.spec || '') + ' · ' + App.money(it.price) + ' / ' + App.esc(it.unit || '件') + '</div></div>' +
+            '<div class="cart-item__spec">' + App.esc(it.spec || '') + ' · ' + App.money(it.price) + ' / ' + App.esc(it.unit || '件') + '</div>' +
+            (it.addon ? '' :
+                '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">' +
+                '<label class="small muted" for="pickup_' + it.productId + '" style="white-space:nowrap">取件码<span class="req">*</span></label>' +
+                '<input class="input" id="pickup_' + it.productId + '" data-pickup="' + it.productId + '" value="' + App.esc(it.pickupCode || '') + '" placeholder="例如 8-2-1043" maxlength="30" style="max-width:220px;height:34px;padding:0 10px;font-size:13px">' +
+                '</div>') +
+            '</div>' +
             (fromCart
                 ? '<span class="badge badge--line">× ' + it.quantity + '</span>'
                 : '<div class="stepper"><button type="button" data-dec="' + it.productId + '">−</button><span data-qty="' + it.productId + '">' + it.quantity + '</span>' +
@@ -204,6 +229,14 @@
     }
 
     function bind() {
+        wrap.addEventListener('input', function (e) {
+            var inp = e.target.closest('[data-pickup]');
+            if (!inp) return;
+            var it = items.filter(function (x) { return x.productId === Number(inp.getAttribute('data-pickup')); })[0];
+            if (it) it.pickupCode = inp.value;
+            inp.classList.remove('is-error');
+        });
+
         if (!fromCart) {
             wrap.addEventListener('click', function (e) {
                 var inc = e.target.closest('[data-inc]');
@@ -350,7 +383,6 @@
         var name = $('receiverName').value.trim();
         var phone = $('receiverPhone').value.trim();
         var addr = $('receiverAddress').value.trim();
-        var code = $('pickupCode').value.trim();
         var station = $('stationName').value;
         var err = $('formErr');
         err.textContent = '';
@@ -358,7 +390,20 @@
         if (!name) return err.textContent = '请填写收货人姓名', $('receiverName').classList.add('is-error');
         if (!/^1[3-9]\d{9}$/.test(phone)) return err.textContent = '请填写 11 位手机号（1 开头）', $('receiverPhone').classList.add('is-error');
         if (addr.length < 4) return err.textContent = '请填写完整的收货地址（楼栋 + 房间号）', $('receiverAddress').classList.add('is-error');
-        if (!code) return err.textContent = '请填写取件码';
+
+        /* 每个代取项目各填一个取件码：逐行读取输入框并校验 */
+        var missing = null;
+        items.forEach(function (it) {
+            var input = wrap.querySelector('[data-pickup="' + it.productId + '"]');
+            if (input) it.pickupCode = input.value.trim();
+            if (!it.addon && !(it.pickupCode || '').trim() && !missing) {
+                missing = { it: it, input: input };
+            }
+        });
+        if (missing) {
+            if (missing.input) { missing.input.classList.add('is-error'); missing.input.focus(); }
+            return err.textContent = '请填写「' + missing.it.productName + '」的取件码';
+        }
 
         if (upstairsOn) {
             if (floor < 2) return err.textContent = '已勾选送货上楼，请选择送到几层（2~6 层）';
@@ -368,14 +413,22 @@
             }
         }
 
+        var mainCodes = [];
+        var payloadItems = items.map(function (it) {
+            var code = it.addon ? null : ((it.pickupCode || '').trim() || null);
+            if (code && mainCodes.indexOf(code) < 0) mainCodes.push(code);
+            return { productId: it.productId, quantity: it.quantity, stationName: station, pickupCode: code };
+        });
+        addons.forEach(function (a) {
+            if (chosenAddons[a.id]) payloadItems.push({ productId: a.id, quantity: 1 });
+        });
+
         var payload = {
-            items: currentItems().map(function (it) {
-                return { productId: it.productId, quantity: it.quantity, stationName: station };
-            }),
+            items: payloadItems,
             receiverName: name,
             receiverPhone: phone,
             receiverAddress: addr,
-            pickupCode: code,
+            pickupCode: mainCodes[0] || null,
             stationName: station,
             expectTime: $('expectTime').value,
             remark: $('remark').value.trim(),
