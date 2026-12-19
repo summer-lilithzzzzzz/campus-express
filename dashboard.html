@@ -1,4 +1,27 @@
 <!DOCTYPE html>
+<!--
+    数据看板页（仅超级管理员可访问）
+    依赖脚本：assets/js/echarts.min.js（图表库）、assets/js/api.js、assets/js/app.js。
+    数据加载：
+      load() 用 Promise.all 并行请求 11 个接口一次拿全：
+      stats/overview、stats/daily?days=30、stats/status、stats/product-top?top=10、
+      stats/category、stats/customer-top?top=10、stats/pending?limit=8、
+      stats/slow-moving?days=30&limit=8、stats/sales-by?gran=...&n=6、
+      restock/rules、restock/logs?limit=8。
+    页面内容：
+      顶部 8 个 KPI 卡片；
+      近 30 天订单量与营收趋势（柱状加折线，双 Y 轴）；
+      订单状态分布、分类营收占比（环形图）；服务热销榜（横向柱状图）；
+      不同时间段销售额（按周或按月切换，切换时调用 GET /api/stats/sales-by 重新查询）；
+      顾客消费排行、滞销服务、补货规则、最近补货记录、待处理任务表。
+    操作：
+      "立即补货"调用 POST /api/restock/run，成功后重新加载整页数据；
+      "刷新数据"重新调用 load；"打印"调用 window.print。
+    渲染细节：
+      图表放在 setTimeout 里等容器有宽高后再初始化；
+      safeChart 在浏览器不支持 canvas 或 echarts 未加载时降级为文字提示，表格数据不受影响；
+      窗口 resize 时防抖调用各图表实例的 resize。
+-->
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -178,7 +201,7 @@
             '<div class="table-wrap"><table class="table"><thead><tr><th>订单号</th><th>取件码</th><th>顾客</th><th>状态</th><th>驿站</th><th>送达地址</th><th class="num">操作</th></tr></thead><tbody>' +
             (pending.length ? pending.map(function (p) {
                 return '<tr><td><a class="mono" href="order-detail.html?id=' + p.orderId + '">' + App.esc(p.orderNo) + '</a></td>' +
-                    '<td class="mono">' + App.esc(p.pickupCode || '—') + '</td>' +
+                    '<td class="mono">' + App.esc(p.pickupCodes || p.pickupCode || '—') + '</td>' +
                     '<td>' + App.esc(p.custName || '—') + '<span class="sub mono">' + App.esc(p.phone || '') + '</span></td>' +
                     '<td>' + App.statusBadge(p.status) + '</td>' +
                     '<td class="small">' + App.esc(p.stationName || '—') + '</td>' +
