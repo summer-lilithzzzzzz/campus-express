@@ -1,4 +1,20 @@
 <!DOCTYPE html>
+<!--
+    个人中心页（仅顾客可访问）
+    加载：
+      GET /api/me/profile 填充档案表单；
+      GET /api/stats/my 显示本人统计：总订单、已完成、进行中、已取消、购物车数量、消费总额；
+      GET /api/orders?page=1&size=4 显示最近 4 笔订单。
+    操作：
+      保存资料：PUT /api/me/profile 提交姓名、手机号、地址；
+        前端校验姓名非空、11 位手机号、地址至少 4 个字符；
+        成功后更新 sessionStorage 里 shop_user 的 realName，并重新 App.mount 刷新顶部名字。
+      修改密码：POST /api/me/password 提交原密码和新密码；
+        前端校验原密码非空、新密码至少 6 位、新旧不能相同、两次输入一致；
+        原密码是否正确由 Service 用 BCrypt 校验。
+    所有接口都不接收 customerId 参数，只按令牌里的 userId 定位本人。
+    依赖脚本：assets/js/api.js、assets/js/app.js（App.guard(['CUSTOMER'])，App.mount('member')）。
+-->
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -216,7 +232,7 @@
             /* 同步顶栏显示的名字 */
             var u = API.user() || {};
             u.realName = (p && p.custName) || name;
-            localStorage.setItem('shop_user', JSON.stringify(u));
+            sessionStorage.setItem('shop_user', JSON.stringify(u));
             $('memName').textContent = u.realName;
             $('avatar').textContent = u.realName.slice(0, 1);
             $('greeting').textContent = u.realName + '，你好';
