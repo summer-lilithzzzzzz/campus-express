@@ -195,7 +195,7 @@
                     '<span class="small muted">' + App.dt(o.createTime) + '</span></div>' +
                     '<div class="order-row__main"><div>' +
                     '<div class="order-row__name">' + App.esc(o.firstProductName || '代取服务') + (o.itemCount > 1 ? ' 等 ' + o.itemCount + ' 项' : '') + '</div>' +
-                    '<div class="order-row__meta">取件码 <span class="mono">' + App.esc(o.pickupCode || '—') + '</span> · ' + App.esc(o.stationName || '—') + '</div>' +
+                    '<div class="order-row__meta">取件码 <span class="mono">' + App.esc(o.pickupCodes || o.pickupCode || '—') + '</span> · ' + App.esc(o.stationName || '—') + '</div>' +
                     '</div><div class="order-row__amount"><strong>' + App.money(o.totalAmount) + '</strong></div></div></div>';
             }).join('');
         }).catch(function (e) {
