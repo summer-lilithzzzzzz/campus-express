@@ -1,4 +1,15 @@
 <!DOCTYPE html>
+<!--
+    登录页（公开页面）
+    流程：
+      已登录用户直接跳转：有 next 参数回原页面，否则按角色跳首页
+      （SUPER_ADMIN 到 dashboard.html，ADMIN 到 admin.html，CUSTOMER 到 index.html）；
+      next 参数只接受本站的 xxx.html 形式（可带查询串），防止被构造成外站跳转；
+      提交调用 POST /api/login，成功后用 API.setSession 把 token 和用户信息写入 sessionStorage
+      （键名 shop_token、shop_user，按标签页隔离），再按角色跳转。
+    页面上的演示账号快捷按钮只负责填充输入框，方便答辩演示。
+    依赖脚本：assets/js/api.js、assets/js/app.js（App.mount('')）。
+-->
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
