@@ -1,4 +1,17 @@
 <!DOCTYPE html>
+<!--
+    订单列表页（顾客、普通管理员、超级管理员都可访问）
+    页面内容按角色变化：
+      顾客：标题"我的订单"，后端强制只返回本人订单；可执行"立即支付""确认收货""取消订单"；
+      管理员：标题"订单管理"，可看全部订单；可执行"接单代取""确认送达""取消订单"，并显示顾客姓名和电话。
+    查询条件：
+      状态标签、关键词、支付状态、开始日期、结束日期、页码、每页条数；
+      拼成查询串后调用 GET /api/orders?...，分页结果用 App.pager 渲染。
+    状态操作：
+      统一调用 POST /api/orders/{id}/{pay|ship|finish|cancel}；取消前弹出二次确认。
+    点击行内按钮执行操作，点击行内其他位置进入 order-detail.html?id=。
+    依赖脚本：assets/js/api.js、assets/js/app.js（App.guard 校验三种角色，App.mount('orders')）。
+-->
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -152,7 +165,7 @@
             '<div class="order-row__name">' + App.esc(o.firstProductName || '代取服务') +
             (o.itemCount > 1 ? ' 等 ' + o.itemCount + ' 项' : '') + '</div>' +
             '<div class="order-row__meta">' + who +
-            ' · 取件码 <span class="mono">' + App.esc(o.pickupCode || '—') + '</span>' +
+            ' · 取件码 <span class="mono">' + App.esc(o.pickupCodes || o.pickupCode || '—') + '</span>' +
             ' · ' + App.esc(o.stationName || '—') + '</div>' +
             '</div>' +
             '<div class="order-row__amount"><strong>' + App.money(o.totalAmount) + '</strong></div>' +
