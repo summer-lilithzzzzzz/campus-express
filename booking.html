@@ -3,16 +3,19 @@
     确认下单页（仅顾客可访问）
     入口：服务详情页"立即下单"（?productId=&qty=），或购物车"去结算"（?fromCart=1）。
     加载：
-      1. 从购物车或服务详情读取要买的服务 items；
+      1. 从购物车或服务详情读取要买的服务 items，并按数量展开成逐件明细 pieces；
       2. GET /api/me/profile 读取本人档案，预填收货人、手机号、地址；
       3. GET /api/products/addons 读取加购项，"送货上楼"按层计价，其余加购项固定价。
+    取件规则（按件填写）：
+      每件代取服务各自填一个取件码、各自选一个取件驿站；页面上按「第 1 件 / 第 2 件…」
+      逐件显示输入框与驿站下拉。提交时每件是一条独立 items[i]（quantity=1，
+      各自带 pickupCode 与 stationName）；服务端每个代取服务只接受逐件提交。
     费用：
       主服务与固定价加购项在前端合计；勾选送货上楼并选择楼层后，
       调用 POST /api/orders/upstairs-quote 试算上楼费。
       quoteSeq 用来丢弃过期响应，避免较早的试算结果覆盖较新的结果。
     提交：
-      前端只做必填与格式检查（收货人、11 位手机号、地址至少 4 个字符、每个代取项目的取件码、楼层）；
-      取件码按代取项目分别填写在明细行内，随 items[i].pickupCode 提交；
+      前端只做必填与格式检查（收货人、11 位手机号、地址至少 4 个字符、每件取件码与驿站、楼层）；
       调用 POST /api/orders/create-by-proc 强制走存储过程下单，
       最终金额、库存校验、上楼费以服务端和数据库结果为准；成功后跳 order-detail.html?id=订单ID&new=1。
     依赖脚本：assets/js/api.js、assets/js/app.js（App.guard 校验 CUSTOMER，App.mount('')）。
@@ -75,6 +78,27 @@
         return !!a && (a.productCode === 'S009' || String(a.productName || '').indexOf('送货上楼') === 0);
     }
 
+    /* 每个代取服务按件展开：一件 = 一个取件码 + 一个取件驿站，彼此独立 */
+    function initPieces(it) {
+        it.pieces = [];
+        if (it.addon) return;
+        for (var k = 0; k < it.quantity; k++) {
+            it.pieces.push({ code: '', station: STATIONS[0] });
+        }
+    }
+
+    /* 数量调整时同步件数：新增的件默认沿用上一件的驿站，取件码留空待填 */
+    function resizePieces(it) {
+        if (it.addon) return;
+        while (it.pieces.length < it.quantity) {
+            var prev = it.pieces[it.pieces.length - 1];
+            it.pieces.push({ code: '', station: prev ? prev.station : STATIONS[0] });
+        }
+        while (it.pieces.length > it.quantity) {
+            it.pieces.pop();
+        }
+    }
+
     function fail(msg, desc) {
         wrap.innerHTML = '<div class="card">' + App.empty(msg, desc || '返回上一页重试') + '</div>';
     }
@@ -84,9 +108,10 @@
         if (fromCart) {
             return API.get('/api/cart').then(function (list) {
                 items = (list || []).map(function (c) {
-                    return { productId: c.productId, productName: c.productName, price: Number(c.price),
-                        quantity: c.quantity, unit: c.unit, spec: c.serviceSpec, stock: c.stock, addon: false,
-                        pickupCode: '' };
+                    var it = { productId: c.productId, productName: c.productName, price: Number(c.price),
+                        quantity: c.quantity, unit: c.unit, spec: c.serviceSpec, stock: c.stock, addon: false };
+                    initPieces(it);
+                    return it;
                 });
                 return null;
             });
@@ -95,9 +120,11 @@
         var qty = Math.max(1, parseInt(params.get('qty') || '1', 10));
         if (!pid) return Promise.reject(new Error('缺少服务编号'));
         return API.get('/api/products/' + pid).then(function (p) {
-            items = [{ productId: p.id, productName: p.productName, price: Number(p.price),
+            var it = { productId: p.id, productName: p.productName, price: Number(p.price),
                 quantity: Math.min(qty, Math.max(1, p.stock)), unit: p.unit, spec: p.serviceSpec, stock: p.stock,
-                addon: !!p.isAddon, pickupCode: '' }];
+                addon: !!p.isAddon };
+            initPieces(it);
+            items = [it];
             return null;
         });
     }
@@ -131,8 +158,8 @@
             '<div class="panel__head"><h3>服务明细</h3>' +
             (fromCart ? '<a class="small" href="cart.html">回购物车修改</a>' : '<span class="small muted">数量可调</span>') +
             '</div>' +
-            '<div class="small muted" style="padding:10px 18px 0">每个代取项目分别填写取件码，代取员按项目逐个取件</div>' +
-            '<div id="itemRows">' + items.map(itemRow).join('') + '</div>' +
+            '<div class="small muted" style="padding:10px 18px 0">每个代取项目按件填写：每一件各自填取件码、选取件驿站，代取员逐件取件</div>' +
+            '<div id="itemRows">' + items.map(function (it, i) { return itemRow(it, i); }).join('') + '</div>' +
             '</div>' +
 
             /* 可选附加：送货上楼勾选后立刻在卡片内选楼层，其余加购项保持固定价 */
@@ -176,18 +203,16 @@
             '<input class="input" id="receiverAddress" value="' + App.esc(profile ? profile.address : '') + '" placeholder="楼栋 + 房间号，例如 3 号宿舍楼 502"></div>' +
             '</div></div></div>' +
 
-            /* 取件信息 */
+            /* 取件时间与备注（取件驿站已改为按件在上方明细行内选择） */
             '<div class="panel mt-4">' +
-            '<div class="panel__head"><h3>取件与配送</h3></div>' +
+            '<div class="panel__head"><h3>取件时间</h3><span class="small muted">每件的取件码与驿站已在上方逐件填写</span></div>' +
             '<div class="panel__body">' +
             '<div class="form-grid">' +
-            '<div class="field"><label class="field__label">取件驿站<span class="req">*</span></label>' +
-            '<select class="select" id="stationName">' + STATIONS.map(function (s) { return '<option value="' + s + '">' + s + '</option>'; }).join('') + '</select></div>' +
             '<div class="field"><label class="field__label">期望送达时段</label>' +
             '<select class="select" id="expectTime">' +
             '<option>今天 12:00-14:00</option><option>今天 16:00-18:00</option>' +
             '<option>今天 18:00-20:00</option><option>明天 12:00-14:00</option></select></div>' +
-            '<div class="field span-2"><label class="field__label">备注</label>' +
+            '<div class="field"><label class="field__label">备注</label>' +
             '<input class="input" id="remark" placeholder="例如：两件包裹，其中一件易碎" maxlength="200"></div>' +
             '</div>' +
             '<div class="field__error" id="formErr" style="margin-top:10px"></div>' +
@@ -209,62 +234,85 @@
         refreshFee();
     }
 
-    function itemRow(it) {
-        return '<div class="cart-item" data-row="' + it.productId + '">' +
+    function itemRow(it, idx) {
+        var piecesHtml = it.addon ? '' :
+            '<div style="margin-top:10px;padding:8px 10px;border:1px dashed var(--line);border-radius:10px;background:var(--surface-2)">' +
+            '<div class="small muted">每件分别填写（共 ' + it.quantity + ' 件）</div>' +
+            it.pieces.map(function (pc, k) {
+                return '<div class="row row--wrap" style="gap:8px;margin-top:6px">' +
+                    '<span class="small muted" style="min-width:42px;white-space:nowrap">第 ' + (k + 1) + ' 件</span>' +
+                    '<input class="input" id="pickup_' + idx + '_' + k + '" data-pickup="' + idx + '_' + k + '"' +
+                    ' value="' + App.esc(pc.code || '') + '" placeholder="取件码，例如 8-2-1043" maxlength="30"' +
+                    ' aria-label="第 ' + (k + 1) + ' 件取件码"' +
+                    ' style="flex:1 1 150px;min-width:120px;max-width:220px;height:34px;padding:0 10px;font-size:13px">' +
+                    '<select class="select" id="station_' + idx + '_' + k + '" data-station="' + idx + '_' + k + '"' +
+                    ' aria-label="第 ' + (k + 1) + ' 件取件驿站"' +
+                    ' style="flex:0 1 158px;height:34px;padding:0 28px 0 10px;font-size:13px">' +
+                    STATIONS.map(function (s) {
+                        return '<option value="' + App.esc(s) + '"' + (pc.station === s ? ' selected' : '') + '>' + App.esc(s) + '</option>';
+                    }).join('') +
+                    '</select>' +
+                    '</div>';
+            }).join('') +
+            '</div>';
+
+        return '<div class="cart-item" data-row="' + idx + '" style="align-items:flex-start">' +
             '<div class="cart-item__icon">' + App.icon(App.catIcon(null, it.productName), 20) + '</div>' +
             '<div class="cart-item__main"><div class="cart-item__name">' + App.esc(it.productName) + '</div>' +
             '<div class="cart-item__spec">' + App.esc(it.spec || '') + ' · ' + App.money(it.price) + ' / ' + App.esc(it.unit || '件') + '</div>' +
-            (it.addon ? '' :
-                '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">' +
-                '<label class="small muted" for="pickup_' + it.productId + '" style="white-space:nowrap">取件码<span class="req">*</span></label>' +
-                '<input class="input" id="pickup_' + it.productId + '" data-pickup="' + it.productId + '" value="' + App.esc(it.pickupCode || '') + '" placeholder="例如 8-2-1043" maxlength="30" style="max-width:220px;height:34px;padding:0 10px;font-size:13px">' +
-                '</div>') +
+            piecesHtml +
             '</div>' +
             (fromCart
                 ? '<span class="badge badge--line">× ' + it.quantity + '</span>'
-                : '<div class="stepper"><button type="button" data-dec="' + it.productId + '">−</button><span data-qty="' + it.productId + '">' + it.quantity + '</span>' +
-                  '<button type="button" data-inc="' + it.productId + '">+</button></div>') +
-            '<div class="cart-item__price"><strong data-sub="' + it.productId + '">' + App.money(it.price * it.quantity) + '</strong></div>' +
+                : '<div class="stepper"><button type="button" data-dec="' + idx + '"' + (it.quantity <= 1 ? ' disabled' : '') + '>−</button><span data-qty="' + idx + '">' + it.quantity + '</span>' +
+                  '<button type="button" data-inc="' + idx + '"' + (it.quantity >= it.stock ? ' disabled' : '') + '>+</button></div>') +
+            '<div class="cart-item__price"><strong data-sub="' + idx + '">' + App.money(it.price * it.quantity) + '</strong></div>' +
             '</div>';
+    }
+
+    /* 只重画明细区（数量增减时用），保留收货信息等已填内容 */
+    function renderRows() {
+        var box = $('itemRows');
+        if (box) {
+            box.innerHTML = items.map(function (it, i) { return itemRow(it, i); }).join('');
+        }
     }
 
     function bind() {
         wrap.addEventListener('input', function (e) {
             var inp = e.target.closest('[data-pickup]');
-            if (!inp) return;
-            var it = items.filter(function (x) { return x.productId === Number(inp.getAttribute('data-pickup')); })[0];
-            if (it) it.pickupCode = inp.value;
-            inp.classList.remove('is-error');
+            if (inp) {
+                var p = inp.getAttribute('data-pickup').split('_');
+                var it = items[Number(p[0])];
+                var piece = it && it.pieces[Number(p[1])];
+                if (piece) piece.code = inp.value;
+                inp.classList.remove('is-error');
+            }
+            var sel = e.target.closest('[data-station]');
+            if (sel) sel.classList.remove('is-error');
         });
 
-        if (!fromCart) {
-            wrap.addEventListener('click', function (e) {
-                var inc = e.target.closest('[data-inc]');
-                var dec = e.target.closest('[data-dec]');
-                if (!inc && !dec) return;
-                var pid = Number((inc || dec).getAttribute(inc ? 'data-inc' : 'data-dec'));
-                var it = items.filter(function (x) { return x.productId === pid; })[0];
-                if (!it) return;
-                if (inc && it.quantity < it.stock) it.quantity++;
-                if (dec && it.quantity > 1) it.quantity--;
-                document.querySelector('[data-qty="' + pid + '"]').textContent = it.quantity;
-                document.querySelector('[data-sub="' + pid + '"]').textContent = App.money(it.price * it.quantity);
-                refreshFee();
-            });
-        }
-
         wrap.addEventListener('change', function (e) {
+            var st = e.target.closest('[data-station]');
+            if (st) {
+                var p = st.getAttribute('data-station').split('_');
+                var it = items[Number(p[0])];
+                var piece = it && it.pieces[Number(p[1])];
+                if (piece) piece.station = st.value;
+                st.classList.remove('is-error');
+                return;
+            }
             if (e.target.id === 'upstairsOn') {
                 upstairsOn = e.target.checked;
                 var box = $('floorBox');
                 if (box) box.style.display = upstairsOn ? '' : 'none';
                 if (!upstairsOn) {
                     floor = 0;
-                    var sel = $('floor');
-                    if (sel) sel.value = '';
+                    var s2 = $('floor');
+                    if (s2) s2.value = '';
                 } else {
-                    var sel2 = $('floor');
-                    if (sel2) sel2.focus();
+                    var s3 = $('floor');
+                    if (s3) s3.focus();
                 }
                 refreshFee();
                 return;
@@ -279,6 +327,21 @@
                 chosenAddons[cb.getAttribute('data-addon')] = cb.checked;
                 refreshFee();
             }
+        });
+
+        wrap.addEventListener('click', function (e) {
+            if (fromCart) return;
+            var inc = e.target.closest('[data-inc]');
+            var dec = e.target.closest('[data-dec]');
+            if (!inc && !dec) return;
+            var idx = Number((inc || dec).getAttribute(inc ? 'data-inc' : 'data-dec'));
+            var it = items[idx];
+            if (!it) return;
+            if (inc && it.quantity < it.stock && it.quantity < 99) it.quantity++;
+            if (dec && it.quantity > 1) it.quantity--;
+            resizePieces(it);
+            renderRows();
+            refreshFee();
         });
 
         $('btnSubmit').addEventListener('click', submit);
@@ -383,7 +446,6 @@
         var name = $('receiverName').value.trim();
         var phone = $('receiverPhone').value.trim();
         var addr = $('receiverAddress').value.trim();
-        var station = $('stationName').value;
         var err = $('formErr');
         err.textContent = '';
 
@@ -391,18 +453,29 @@
         if (!/^1[3-9]\d{9}$/.test(phone)) return err.textContent = '请填写 11 位手机号（1 开头）', $('receiverPhone').classList.add('is-error');
         if (addr.length < 4) return err.textContent = '请填写完整的收货地址（楼栋 + 房间号）', $('receiverAddress').classList.add('is-error');
 
-        /* 每个代取项目各填一个取件码：逐行读取输入框并校验 */
-        var missing = null;
-        items.forEach(function (it) {
-            var input = wrap.querySelector('[data-pickup="' + it.productId + '"]');
-            if (input) it.pickupCode = input.value.trim();
-            if (!it.addon && !(it.pickupCode || '').trim() && !missing) {
-                missing = { it: it, input: input };
-            }
+        /* 逐件校验：每件代取服务都要有自己的取件码与取件驿站 */
+        var bad = null;
+        items.forEach(function (it, i) {
+            if (bad || it.addon) return;
+            it.pieces.forEach(function (pc, k) {
+                if (bad) return;
+                pc.code = (pc.code || '').trim();
+                if (!pc.code) {
+                    bad = { i: i, k: k, it: it, field: 'pickup' };
+                } else if (!(pc.station || '').trim()) {
+                    bad = { i: i, k: k, it: it, field: 'station' };
+                }
+            });
         });
-        if (missing) {
-            if (missing.input) { missing.input.classList.add('is-error'); missing.input.focus(); }
-            return err.textContent = '请填写「' + missing.it.productName + '」的取件码';
+        if (bad) {
+            var field = $(bad.field + '_' + bad.i + '_' + bad.k);
+            if (field) {
+                field.classList.add('is-error');
+                if (field.focus) field.focus();
+            }
+            return err.textContent = (bad.field === 'pickup' ? '请填写「' : '请选择「') +
+                bad.it.productName + '」第 ' + (bad.k + 1) + ' 件' +
+                (bad.field === 'pickup' ? '的取件码' : '的取件驿站');
         }
 
         if (upstairsOn) {
@@ -413,11 +486,20 @@
             }
         }
 
+        /* 每件代取服务单独成一条 item（quantity=1），带各自的驿站和取件码 */
         var mainCodes = [];
-        var payloadItems = items.map(function (it) {
-            var code = it.addon ? null : ((it.pickupCode || '').trim() || null);
-            if (code && mainCodes.indexOf(code) < 0) mainCodes.push(code);
-            return { productId: it.productId, quantity: it.quantity, stationName: station, pickupCode: code };
+        var payloadItems = [];
+        items.forEach(function (it) {
+            if (it.addon) {
+                payloadItems.push({ productId: it.productId, quantity: it.quantity });
+                return;
+            }
+            it.pieces.forEach(function (pc) {
+                var code = (pc.code || '').trim();
+                if (code && mainCodes.indexOf(code) < 0) mainCodes.push(code);
+                payloadItems.push({ productId: it.productId, quantity: 1,
+                    stationName: (pc.station || '').trim(), pickupCode: code });
+            });
         });
         addons.forEach(function (a) {
             if (chosenAddons[a.id]) payloadItems.push({ productId: a.id, quantity: 1 });
@@ -429,7 +511,6 @@
             receiverPhone: phone,
             receiverAddress: addr,
             pickupCode: mainCodes[0] || null,
-            stationName: station,
             expectTime: $('expectTime').value,
             remark: $('remark').value.trim(),
             upstairsFloor: upstairsOn ? floor : 0,
