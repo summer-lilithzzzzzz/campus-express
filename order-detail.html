@@ -201,7 +201,7 @@
             dlItem('收货人', App.esc(o.receiverName || '—')) +
             dlItem('手机号', App.esc(o.receiverPhone || '—')) +
             dlItem('收货地址', App.esc(addr || '—')) +
-            dlItem(codes.length > 1 ? '取件码（每项一个）' : '取件码', codeHtml) +
+            dlItem(codes.length > 1 ? '取件码（每件一个）' : '取件码', codeHtml) +
             dlItem('取件驿站', App.esc(o.stationName || '—')) +
             (o.expressCompany ? dlItem('快递公司', App.esc(o.expressCompany)) : '') +
             dlItem('期望送达', esc(o.expectTime)) +
